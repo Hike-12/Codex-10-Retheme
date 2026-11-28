@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { cpSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -73,6 +74,12 @@ function manifestPlugin(): Plugin {
       }
       this.emitFile({ type: 'asset', fileName: 'manifest.json', source: manifest })
     },
+    writeBundle({ dir }) {
+      if (!dir) throw new Error('Missing extension output directory.')
+      for (const directory of ['fonts', 'icons']) {
+        cpSync(new URL(`./public/${directory}/`, import.meta.url), resolve(dir, directory), { recursive: true })
+      }
+    },
   }
 }
 
@@ -100,6 +107,7 @@ export default defineConfig(({ mode }) => {
   const popup = mode === 'extension-popup'
   return {
     base: popup ? './' : '/',
+    ...(popup && { publicDir: false }),
     plugins: [react(), tailwindcss(), ...(popup ? [manifestPlugin()] : [websitePreview()])],
     build: {
       outDir: popup ? 'dist-ext' : 'dist',

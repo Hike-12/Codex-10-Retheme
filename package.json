@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "npm run build:ext",
     "dev": "vite",
-    "build": "npm run build:ext && vite build && vite build --mode preview-bridge && node scripts/package-extension.mjs",
-    "build:ext": "vite build --mode extension-popup && vite build --mode extension-serviceWorker && vite build --mode extension-earlyBoot && vite build --mode extension-themeInjector && vite build --mode extension-studioBridge && tsx scripts/verify-extension.mjs",
+    "build": "npm run build:ext && vite build && vite build --mode preview-bridge",
+    "build:ext": "vite build --mode extension-popup && vite build --mode extension-serviceWorker && vite build --mode extension-earlyBoot && vite build --mode extension-themeInjector && vite build --mode extension-studioBridge && tsx scripts/verify-extension.mjs && node scripts/package-extension.mjs",
     "preview": "vite preview",
     "test": "tsx --test src/core/__tests__/*.test.ts"
   },

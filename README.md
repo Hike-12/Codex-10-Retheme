@@ -48,7 +48,7 @@ After rebuilding, click **Reload** on the extension's card and refresh the websi
 npm run dev
 ```
 
-Use the address printed by Vite. Choose a demo, drag the comparison handle, and change a Studio setting. Use the comparison range control to move the same divider with the keyboard. To download the built extension ZIP, build and serve the production output.
+Use the address printed by Vite. Choose a demo, drag the comparison handle, and change a Studio setting. Use the comparison range control to move the same divider with the keyboard. The dev command builds the extension first, so the Install Guide can download the ZIP immediately. The standalone extension build also refreshes both generated ZIP copies in `public/` and `dist/`.
 
 ```sh
 npm run build
