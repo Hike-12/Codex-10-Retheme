@@ -103,7 +103,7 @@ export class ThemeEngine {
       this.updateCustomCss(theme.customCss ?? '')
       return
     }
-    this.clear()
+    this.clear(true)
     this.scanKey = scanKey
     writeThemeStyle(this.document, variablesId, css)
     writeThemeStyle(this.document, rulesId, '')
@@ -245,7 +245,7 @@ export class ThemeEngine {
     writeThemeStyle(this.document, rulesId, `${this.paintRules}\n${this.customRules}`)
   }
 
-  clear(): void {
+  clear(keepVariables = false): void {
     this.observer?.disconnect()
     this.listeners?.abort()
     this.view.clearTimeout(this.debounce)
@@ -258,7 +258,7 @@ export class ThemeEngine {
     this.customSource = ''
     this.customRules = ''
     this.paintRules = ''
-    removeThemeStyles(this.document)
+    removeThemeStyles(this.document, keepVariables)
     this.document.querySelectorAll(`[${paintAttribute}]`).forEach((element) => {
       element.removeAttribute(paintAttribute)
     })

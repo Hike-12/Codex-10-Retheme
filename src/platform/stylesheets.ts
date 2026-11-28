@@ -3,8 +3,11 @@ export const rulesId = 'chameleon-theme-rules'
 
 type StyleId = typeof variablesId | typeof rulesId
 
+export const rootSeedCss = ':root{--ct-bg:Canvas;--ct-text:CanvasText;}'
+
 declare global {
-  // Early boot and the idle script are independently bundled in the same isolated world.
+  // Both content scripts are bundled independently in the same isolated world.
+  var chameleonFullThemeStarted: boolean | undefined
   var chameleonConstructedSheets: WeakMap<HTMLStyleElement, CSSStyleSheet> | undefined
 }
 
@@ -51,8 +54,9 @@ export function withoutThemeStyles(document: Document, scan: () => void): void {
   }
 }
 
-export function removeThemeStyles(document: Document): void {
+export function removeThemeStyles(document: Document, keepVariables = false): void {
   for (const id of [variablesId, rulesId] as const) {
+    if (keepVariables && id === variablesId) continue
     const style = findStyle(document, id)
     if (!style) continue
     const sheet = constructedSheets.get(style)

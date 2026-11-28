@@ -25,6 +25,7 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
   const timer = useRef(0)
   const previewTimer = useRef(0)
   const frame = useRef(0)
+  const scope = useRef(0)
   const latest = useRef<ThemeTokens | undefined>(undefined)
   const rule = ruleForHost(state, hostname)
   const base = themeById(state, rule?.themeId ?? state.defaultThemeId) ??
@@ -51,6 +52,7 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
   }, [])
 
   useEffect(() => {
+    scope.current++
     latest.current = undefined
     pending.current = undefined
     setDraft(undefined)
@@ -69,6 +71,7 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
       clearTimeout(previewTimer.current)
       cancelAnimationFrame(frame.current)
       frame.current = 0
+      scope.current++
       persistOnExit()
     }
   }, [hostname, adapter])
@@ -78,17 +81,18 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
     const entry = pending.current
     if (!entry) return
     pending.current = undefined
+    const origin = scope.current
     try {
       await adapter.act({ type: 'edit', hostname, theme: entry })
       const saved = await themeStorage.getState()
-      if (latest.current === entry) {
+      if (scope.current === origin && latest.current === entry) {
         latest.current = undefined
         setState(saved)
         setDraft(undefined)
         setPreviewDraft(undefined)
       }
     } catch {
-      setError('Could not save your changes.')
+      if (scope.current === origin) setError('Could not save your changes.')
     }
   }
 
@@ -116,13 +120,15 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
 
   async function act(action: StudioAction): Promise<boolean> {
     setError('')
+    const origin = scope.current
     try {
       await flush()
       await adapter.act(action)
-      setState(await themeStorage.getState())
+      const saved = await themeStorage.getState()
+      if (scope.current === origin) setState(saved)
       return true
     } catch {
-      setError('Could not update the theme. Try again.')
+      if (scope.current === origin) setError('Could not update the theme. Try again.')
       return false
     }
   }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { parseColor } from '../../core/luminance'
-import { colorHex, generatePalette } from '../../core/palette'
+import { accentTextFor, colorHex, generatePalette } from '../../core/palette'
 import type { ThemeTokens } from '../../core/types'
 import type { Studio } from '../useStudio'
 import { Slider } from './Controls'
@@ -44,7 +44,7 @@ export function Palette({ theme, edit }: Pick<Studio, 'theme' | 'edit'>) {
       colors: {
         ...before.colors,
         [key]: color,
-        ...(key === 'accent' && { accentText: generatePalette(before.colors.bg, color).accentText }),
+        ...(key === 'accent' && { accentText: accentTextFor(color) }),
       },
     }))
   }

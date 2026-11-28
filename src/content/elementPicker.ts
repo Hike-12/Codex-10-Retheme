@@ -1,4 +1,5 @@
 const hostId = 'chameleon-picker-host'
+const activePickers = new WeakMap<Document, () => void>()
 
 function unique(document: Document, selector: string, element: Element): boolean {
   const matches = document.querySelectorAll(selector)
@@ -33,6 +34,7 @@ export function startElementPicker(
   accent: string,
   onPick: (selector: string) => void | Promise<void>,
 ): () => void {
+  activePickers.get(document)?.()
   const host = document.createElement('div')
   host.id = hostId
   host.dataset.chameleonUi = ''
@@ -67,8 +69,11 @@ export function startElementPicker(
   let frame = 0
 
   function targetAt(x: number, y: number): Element | null {
-    const target = document.elementFromPoint(x, y)
-    return target && !target.closest(`html > head,#${hostId},[data-chameleon-ui]`) &&
+    return pickable(document.elementFromPoint(x, y))
+  }
+
+  function pickable(target: Element | null): Element | null {
+    return target && !target.closest(`head,#${hostId},[data-chameleon-ui]`) &&
       target !== document.body && target !== document.documentElement ? target : null
   }
 
@@ -92,11 +97,22 @@ export function startElementPicker(
   }
 
   function stop() {
+    if (activePickers.get(document) === stop) activePickers.delete(document)
     listeners.abort()
     view.cancelAnimationFrame(frame)
     host.remove()
   }
 
+  activePickers.set(document, stop)
+
+  function intercept(event: Event): void {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'auxclick', 'contextmenu']) {
+    view.addEventListener(type, intercept, options)
+  }
   view.addEventListener('pointermove', (event) => {
     x = event.clientX
     y = event.clientY
@@ -111,13 +127,14 @@ export function startElementPicker(
     stop()
   }, options)
   view.addEventListener('click', (event) => {
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    const target = targetAt(event.clientX, event.clientY)
+    intercept(event)
+    const target = event.detail === 0 && event.target instanceof view.Element
+      ? pickable(event.target)
+      : targetAt(event.clientX, event.clientY)
     const selector = target && selectorFor(target)
     if (!selector) return
     stop()
-    void Promise.resolve(onPick(selector)).catch((error: unknown) => console.error('Chameleon could not hide the element.', error))
+    void Promise.resolve().then(() => onPick(selector)).catch((error: unknown) => console.error('Chameleon could not hide the element.', error))
   }, options)
   return stop
 }

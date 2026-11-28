@@ -28,6 +28,7 @@ function ExtensionStudio() {
   const [target, setTarget] = useState<PageTarget & { id?: number }>({ kind: 'unavailable' })
   const hostname = target.kind === 'site' ? target.hostname : ''
   const tabId = target.kind === 'site' ? target.id : undefined
+  const [disconnectedTab, setDisconnectedTab] = useState<number>()
   const [shortcut, setShortcut] = useState('Alt+T')
   useEffect(() => {
     void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
@@ -38,6 +39,14 @@ function ExtensionStudio() {
       setShortcut(commands.find(({ name }) => name === 'toggle-theme')?.shortcut || 'Unassigned')
     }).catch(() => {})
   }, [])
+  useEffect(() => {
+    if (tabId === undefined) return
+    let current = true
+    void sendPage(tabId, { type: 'GET_PAGE_STATUS' }).catch(() => {
+      if (current) setDisconnectedTab(tabId)
+    })
+    return () => { current = false }
+  }, [tabId])
   const adapter = useMemo(() => ({
     act: saveAction,
     preview: (theme: ThemeTokens) =>
@@ -51,6 +60,7 @@ function ExtensionStudio() {
 
   return <div className="ct-popup-root"><PopupApp studio={studio} hostname={hostname}
     targetMessage={target.kind === 'system' ? 'Browser system pages cannot be themed' : undefined}
+    connectionMessage={tabId !== undefined && disconnectedTab === tabId ? 'Reload this tab to connect Chameleon.' : undefined}
     pick={adapter.pick} shortcut={shortcut} /></div>
 }
 

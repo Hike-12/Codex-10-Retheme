@@ -14,12 +14,13 @@ import './studio.css'
 const tabs = ['Palette', 'Typography', 'Geometry', 'Backdrop', 'Site Rules'] as const
 type Tab = typeof tabs[number]
 
-export function PopupApp({ studio, hostname, pick, targetMessage, shortcut = 'Alt+T' }: {
+export function PopupApp({ studio, hostname, pick, targetMessage, connectionMessage, shortcut = 'Alt+T' }: {
   studio: Studio
   hostname: string
   pick?: (() => void | Promise<void>) | undefined
   shortcut?: string
   targetMessage?: string | undefined
+  connectionMessage?: string | undefined
 }) {
   const [tab, setTab] = useState<Tab>('Palette')
   const [share, setShare] = useState(false)
@@ -42,6 +43,7 @@ export function PopupApp({ studio, hostname, pick, targetMessage, shortcut = 'Al
         <Switch label="Global master" checked={state.globalEnabled}
           onChange={(enabled) => void act({ type: 'global', enabled })} />
       </div>
+      {connectionMessage && <p role="status" className="ct-meta">{connectionMessage}</p>}
       {error && <p role="status" className="ct-error">{error}</p>}
     </header>
     <div className="ct-body">

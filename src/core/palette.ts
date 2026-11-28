@@ -20,16 +20,20 @@ function contrast(a: Color, b: Color): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
-function readable(base: Color, choice: Color, ink: Color, minimum: number): Color {
+function readable(surfaces: readonly Color[], choice: Color, ink: Color, minimum: number): Color {
   for (let step = 0; step <= 100; step++) {
     const candidate = mix(choice, ink, step / 100)
-    if (contrast(base, candidate) >= minimum) return candidate
+    if (surfaces.every((surface) => contrast(surface, candidate) >= minimum)) return candidate
   }
   return ink
 }
 
 function foreground(bg: Color): Color {
   return contrast(bg, white) >= contrast(bg, black) ? white : black
+}
+
+export function accentTextFor(accent: string): string {
+  return colorHex(foreground(parseColor(accent) ?? black))
 }
 
 export function generatePalette(bgInput: string, accentInput: string): ThemeTokens['colors'] {
@@ -39,12 +43,14 @@ export function generatePalette(bgInput: string, accentInput: string): ThemeToke
   const raised = ink === white ? white : black
   const surface = mix(bg, raised, 0.05)
   const elevated = mix(bg, raised, 0.09)
-  const limiting = contrast(elevated, ink) >= 4.5 ? elevated : bg
-  const accent = readable(limiting, parseColor(accentInput) ?? ink, ink, 4.5)
+  const surfaceElevated = contrast(elevated, ink) >= 4.5 ? elevated : bg
+  const card = contrast(surface, ink) >= 4.5 ? surface : bg
+  const surfaces = [bg, card, surfaceElevated]
+  const accent = readable(surfaces, parseColor(accentInput) ?? ink, ink, 4.5)
   const colors = {
-    bg, surface: limiting === bg ? bg : surface, surfaceElevated: limiting,
-    text: ink, mutedText: readable(limiting, mix(limiting, ink, 0.65), ink, 4.5),
-    accent, accentText: foreground(accent), border: readable(limiting, mix(limiting, ink, 0.3), ink, 3),
+    bg, surface: card, surfaceElevated,
+    text: ink, mutedText: readable(surfaces, mix(surfaceElevated, ink, 0.65), ink, 4.5),
+    accent, accentText: foreground(accent), border: readable(surfaces, mix(surfaceElevated, ink, 0.3), ink, 3),
   }
   return {
     bg: colorHex(colors.bg), surface: colorHex(colors.surface), surfaceElevated: colorHex(colors.surfaceElevated),

@@ -82,7 +82,7 @@ function buildWallpaperCss(wallpaper: ThemeTokens['wallpaper']): string {
   const image = '"' + url.replace(/["\\]/g, '\\$&') + '"'
   return [
     ':root{isolation:isolate;}',
-    ':is(#chameleon-theme-vars,html)>body:is(#chameleon-theme-rules,body){background-color:transparent!important;}',
+    ':is(#chameleon-theme-vars#chameleon-theme-vars#chameleon-theme-vars,html)>body:is(#chameleon-theme-rules,body){background-color:transparent!important;}',
     ':root::before{content:""!important;position:fixed!important;z-index:-1!important;pointer-events:none!important;',
     `inset:${-blurPx * 2}px!important;filter:blur(${blurPx}px)!important;`,
     `background:var(--ct-bg) url(${image}) ${position} / ${size === 'repeat' ? 'auto' : size} ${size === 'repeat' ? 'repeat' : 'no-repeat'}!important;`,

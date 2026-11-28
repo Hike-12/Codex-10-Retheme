@@ -36,6 +36,7 @@ function render(): void {
 }
 
 function acceptState(value: ExtensionState): void {
+  globalThis.chameleonFullThemeStarted = true
   ready = true
   revision++
   state = value
@@ -97,4 +98,7 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, respond: (reply
   return true
 })
 
-void initialized.catch(() => engine.clear())
+void initialized.catch(() => {
+  globalThis.chameleonFullThemeStarted = true
+  engine.clear()
+})

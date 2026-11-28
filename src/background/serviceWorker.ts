@@ -1,3 +1,4 @@
+import { pageTarget } from '../core/pageTarget'
 import { readPageReply, readWorkerRequest } from '../core/messages'
 import type { PageReply } from '../core/messages'
 import { pageStatus, resolveSiteTheme } from '../core/state'
@@ -10,6 +11,11 @@ async function setBadge(tabId: number, status: PageStatus): Promise<void> {
 }
 
 async function relay(tabId: number, type: 'GET_PAGE_STATUS' | 'TOGGLE_SITE_THEME'): Promise<void> {
+  const tab = await chrome.tabs.get(tabId).catch(() => undefined)
+  if (pageTarget(tab?.pendingUrl ?? tab?.url).kind !== 'site') {
+    await setBadge(tabId, { active: false })
+    return
+  }
   const response: unknown = await chrome.tabs.sendMessage(tabId, { type }, { frameId: 0 }).catch(() => null)
   const reply = readPageReply(response)
   await setBadge(tabId, reply?.ok ? reply.status : { active: false })
