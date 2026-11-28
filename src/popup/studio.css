@@ -32,6 +32,8 @@
 .ct-switch input:checked::before { background: var(--studio-accent); transform: translateX(11px); }
 .ct-error { color: var(--studio-danger); }
 .ct-header .ct-error, .ct-header [role="status"] { margin-top: 8px; }
+.ct-header .ct-work-progress { margin-top: 8px; }
+.ct-header .ct-work-progress [role="status"] { margin-top: 0; }
 .ct-studio-actions { margin-top: var(--studio-space); }
 
 .ct-shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }

@@ -1,5 +1,6 @@
 import { createThemeStorage, storageKey, themeQuotaMessage } from '../core/storage'
 import type { StateStorage } from '../core/storage'
+import { paintCacheKeys } from './paintCache'
 
 function decode(value: string | null): unknown {
   if (value === null) return undefined
@@ -48,7 +49,7 @@ function extensionStorage(): StateStorage {
       const local = chrome.storage.local
       const bytes = new TextEncoder().encode(storageKey + JSON.stringify(state)).length
       const [used, previous] = await Promise.all([local.getBytesInUse(null), local.getBytesInUse(storageKey)])
-      if (used - previous + bytes > local.QUOTA_BYTES) throw new Error(themeQuotaMessage)
+      if (used - previous + bytes > local.QUOTA_BYTES) await local.remove(paintCacheKeys)
       try {
         await local.set({ [storageKey]: state })
       } catch (error) {

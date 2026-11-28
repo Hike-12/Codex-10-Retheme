@@ -1,6 +1,7 @@
 import { parseColor } from './luminance'
 import { record } from './state'
 import { readTheme } from './themePack'
+import { readThemeProgress } from './themeProgress'
 import { readStudioAction } from './studioActions'
 import type { StudioAction } from './studioActions'
 import type { PageStatus, ThemeTokens } from './types'
@@ -17,7 +18,7 @@ type WorkerRequest =
   | { type: 'PAGE_STATUS_CHANGED'; status: PageStatus }
 
 export type PageReply =
-  | { ok: true; status: PageStatus }
+  | { ok: true; status: PageStatus; progress?: number | null }
   | { ok: false; error: string }
 
 export function readPageStatus(input: unknown): PageStatus | null {
@@ -60,8 +61,10 @@ export function readWorkerRequest(input: unknown): WorkerRequest | null {
 }
 
 export function readPageReply(input: unknown): PageReply | null {
-  const { ok, status: rawStatus, error } = record(input)
+  const { ok, status: rawStatus, error, progress } = record(input)
   if (ok === false && typeof error === 'string') return { ok, error }
   const status = readPageStatus(rawStatus)
-  return ok === true && status ? { ok, status } : null
+  if (ok !== true || !status) return null
+  const percent = readThemeProgress(progress)
+  return percent === undefined ? { ok, status } : { ok, status, progress: percent }
 }

@@ -6,9 +6,12 @@ export function computedColorReader(document: Document): (value: string) => Colo
   const colors = new Map<string, Color | null>()
 
   return (value) => {
-    const direct = parseColor(value)
-    if (direct || !value.includes('(')) return direct
     if (colors.has(value)) return colors.get(value) ?? null
+    const direct = parseColor(value)
+    if (direct || !value.includes('(')) {
+      if (colors.size < 512) colors.set(value, direct)
+      return direct
+    }
     if (context === undefined) {
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = 1

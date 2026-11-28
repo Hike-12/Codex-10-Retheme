@@ -68,6 +68,13 @@ html, .ct-body, .ct-modal, .ct-field {
 .ct-range { height: 28px; min-width: 0; accent-color: var(--studio-accent); cursor: pointer; }
 .ct-range:not(:disabled):hover { accent-color: var(--studio-accent-hover); }
 .ct-range:not(:disabled):active { accent-color: var(--studio-accent-border); }
+.ct-work-progress { display: grid; gap: 4px; color: var(--studio-muted); font-size: 11px; }
+.ct-work-progress progress { display: block; width: 100%; height: 3px; accent-color: var(--studio-accent); }
+.ct-work-progress progress[value] { appearance: none; border: 0; background: var(--studio-accent-surface); }
+.ct-work-progress progress[value]::-webkit-progress-bar { background: var(--studio-accent-surface); }
+.ct-work-progress progress[value]::-webkit-progress-value { background: var(--studio-accent); }
+.ct-work-progress progress[value]::-moz-progress-bar { background: var(--studio-accent); }
+.ct-work-progress strong { color: var(--studio-ink); font-family: var(--studio-mono); }
 .ct-switch:not(:has(:disabled)):hover input { border-color: var(--studio-accent-border); }
 .ct-switch:has(:disabled) { cursor: not-allowed; }
 .ct-button:not(:disabled):hover {

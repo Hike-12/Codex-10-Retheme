@@ -1,5 +1,6 @@
 import { startElementPicker } from './elementPicker'
 import { registerSnapshotCapture } from './snapshotCapture'
+import { createThemeProgressOverlay } from './themeProgressOverlay'
 import { readPageReply, readPageRequest } from '../core/messages'
 import type { PageReply } from '../core/messages'
 import { createDefaultState } from '../core/presets'
@@ -7,10 +8,18 @@ import { pageStatus, resolveSiteTheme, ruleForHost, themeById } from '../core/st
 import type { ExtensionState, PageStatus, ThemeTokens } from '../core/types'
 import { ThemeEngine } from '../platform/domThemeEngine'
 import { loadExtensionFonts, resolveExtensionUrl } from '../platform/extensionFonts'
+import { createExtensionPaintCache } from '../platform/paintCache'
 import { themeStorage } from '../platform/storage'
 
 const hostname = window.location.hostname
-const engine = new ThemeEngine(document, window, resolveExtensionUrl)
+const paintCache = createExtensionPaintCache(chrome.storage.local, window.location)
+const showProgress = createThemeProgressOverlay(document, window)
+let progress: number | null = null
+const engine = new ThemeEngine(document, window, resolveExtensionUrl, undefined, (percent) => {
+  progress = percent
+  showProgress(percent)
+  if (chrome.runtime?.id) void chrome.runtime.sendMessage({ type: 'THEME_PROGRESS_CHANGED', progress }).catch(() => {})
+}, (entry) => { void paintCache.save(entry).catch(() => {}) })
 let state = createDefaultState()
 let status: PageStatus = { active: false }
 let signature: string | undefined
@@ -53,7 +62,11 @@ async function refresh(): Promise<void> {
 }
 
 themeStorage.onStateChanged(acceptState)
-const initialized = refresh()
+const initialized = Promise.all([themeStorage.getState(), paintCache.load().catch(() => undefined)]).then(([current, cached]) => {
+  if (ready) return
+  engine.restorePaintCache(cached)
+  acceptState(current)
+})
 registerSnapshotCapture()
 
 chrome.runtime.onMessage.addListener((message: unknown, _sender, respond: (reply: PageReply) => void) => {
@@ -95,7 +108,7 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, respond: (reply
         })
         break
       case 'GET_PAGE_STATUS':
-        break
+        return { ok: true, status, progress }
     }
     return { ok: true, status }
   }

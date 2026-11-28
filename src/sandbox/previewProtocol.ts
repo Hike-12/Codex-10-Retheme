@@ -14,6 +14,7 @@ export type PreviewCommand =
 
 export type PreviewEvent =
   | { type: 'ready' }
+  | { type: 'progress'; percent: number | null }
   | { type: 'scroll'; x: number; y: number }
   | { type: 'hide'; selector: string }
   | { type: 'toggle' }

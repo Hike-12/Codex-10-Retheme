@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { Icon } from '../components/ui/Icon'
+import { WorkProgress } from '../components/ui/WorkProgress'
 import { record } from '../core/state'
+import { readThemeProgress } from '../core/themeProgress'
 import type { ThemeTokens } from '../core/types'
 import { ThemeEngine } from '../platform/domThemeEngine'
 import { connectFixtures } from './fixtureInteractions'
@@ -31,6 +33,7 @@ export function PreviewFrame({ site, remote, theme, hidden, pickerRun, onDocumen
   const [split, setSplit] = useState(32)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [themeProgress, setThemeProgress] = useState<number | null>(null)
   const lastPicker = useRef(pickerRun)
   const stage = useRef<HTMLDivElement>(null)
   const remoteEvent = useRef(remote?.onEvent)
@@ -48,12 +51,16 @@ export function PreviewFrame({ site, remote, theme, hidden, pickerRun, onDocumen
     const channel = new MessageChannel()
     ports.current[side] = channel.port1
     channel.port1.onmessage = (event: MessageEvent<unknown>) => {
-      const { type, x, y, selector } = record(event.data)
+      const { type, x, y, selector, percent } = record(event.data)
       if (type === 'ready') {
         acknowledged.current[side] = true
         if (acknowledged.current.before && acknowledged.current.after) setReady(true)
       }
       if (side !== 'after') return
+      if (type === 'progress') {
+        const value = readThemeProgress(percent)
+        if (value !== undefined) setThemeProgress(value)
+      }
       if (type === 'scroll' && typeof x === 'number' && typeof y === 'number') send('before', { type, x, y })
       if (type === 'toggle') remoteEvent.current?.({ type })
       if (type === 'hide' && typeof selector === 'string' && selector.length <= 1024) {
@@ -115,7 +122,7 @@ export function PreviewFrame({ site, remote, theme, hidden, pickerRun, onDocumen
     if (!loaded.current.after || !loaded.current.before || !themed?.defaultView || !original) return
     connection.current?.()
     engine.current?.clear()
-    engine.current = new ThemeEngine(themed, themed.defaultView, (path) => `/${path}`, () => setReady(true))
+    engine.current = new ThemeEngine(themed, themed.defaultView, (path) => `/${path}`, () => setReady(true), setThemeProgress)
     engine.current.apply(theme, hidden)
     connection.current = connectFixtures(themed, original)
     onDocument(themed)
@@ -146,8 +153,12 @@ export function PreviewFrame({ site, remote, theme, hidden, pickerRun, onDocumen
         onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event) }}>
         <span><Icon name="compare" size={20} /></span>
       </div>
-      {!ready && <div className="play-loading" role="status">
-        {failed ? 'Could not start the preview. Try another URL or a demo site.' : 'Loading website'}
+      {!ready && <div className="play-loading">
+        {failed && <p role="status">Could not start the preview. Try another URL or a demo site.</p>}
+      </div>}
+      {!failed && <div className="play-frame-progress">
+        {themeProgress !== null ? <WorkProgress label="Applying theme" value={themeProgress} /> :
+          !ready && <WorkProgress label="Preparing preview" />}
       </div>}
     </div>
   </div>

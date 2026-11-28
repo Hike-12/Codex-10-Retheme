@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { record } from '../core/state'
 import { Icon } from '../components/ui/Icon'
+import { WorkProgress } from '../components/ui/WorkProgress'
 import { startElementPicker } from '../content/elementPicker'
 import { PopupApp } from '../popup/PopupApp'
 import { useStudio } from '../popup/useStudio'
@@ -184,14 +185,25 @@ export function SandboxApp() {
             placeholder="https://example.com" />
           <button className="ct-button ct-primary" type="submit">Fetch &amp; Customize</button>
         </form>
+        {websiteRequest.type === 'loading' && <WorkProgress
+          label={launch && !inflight.current ? 'Opening tab snapshot' : 'Fetching website'} />}
+        {websiteRequest.type === 'error' && <p className="ct-error" role="alert">{websiteRequest.message}</p>}
+        <details className="play-fetch-help">
+          <summary>Signed-in sites and preview errors</summary>
+          <p><strong>Fetch &amp; Customize</strong> loads the URL from Vercel as a signed-out visitor.
+            It does not send your browser cookies or login session.</p>
+          <ul>
+            <li><strong>403</strong> means the website refused the request. It may require sign-in or block automated requests.</li>
+            <li><strong>404</strong> means the page was unavailable. Check the URL. Some sites also hide private pages from signed-out visitors.</li>
+          </ul>
+          <p>For signed-in pages, open the page in Chrome or Brave, then select <strong>Open in Full Studio</strong> in the
+            Chameleon Theme extension to capture a preview. To theme the live page with working buttons and forms,
+            use the extension popup on the original tab.</p>
+        </details>
         <nav className="play-sites" aria-label="Preview websites">
           {siteIds.map((id) => <button className="ct-button" type="button" aria-pressed={!live && site === id}
             key={id} onClick={() => chooseDemo(id)}>{sites[id].label}</button>)}
         </nav>
-        {websiteRequest.type === 'loading' && <p className="ct-meta" role="status">
-          {launch && !inflight.current ? 'Opening tab snapshot…' : 'Fetching website…'}
-        </p>}
-        {websiteRequest.type === 'error' && <p className="ct-error" role="alert">{websiteRequest.message}</p>}
       </div>
       <div className="play-browser">
         <div className="play-address"><Icon name="browser" /><span>{hostname}</span>

@@ -7,17 +7,19 @@ import { readPageReply } from '../core/messages'
 import type { PageRequest } from '../core/messages'
 import { record } from '../core/state'
 import type { StudioAction } from '../core/studioActions'
+import { readThemeProgress } from '../core/themeProgress'
 import type { ThemeTokens } from '../core/types'
 import { PopupApp } from './PopupApp'
 import { StudioDestination } from './StudioDestination'
 import { useStudio } from './useStudio'
 import '../ui.css'
 
-async function sendPage(tabId: number | undefined, message: PageRequest): Promise<void> {
+async function sendPage(tabId: number | undefined, message: PageRequest) {
   if (tabId === undefined) throw new Error('No active tab.')
   const response: unknown = await chrome.tabs.sendMessage(tabId, message, { frameId: 0 })
   const reply = readPageReply(response)
   if (!reply?.ok) throw new Error(reply?.error ?? 'The active page is unavailable.')
+  return reply
 }
 
 async function saveAction(action: StudioAction): Promise<void> {
@@ -40,6 +42,7 @@ function ExtensionStudio() {
   const [disconnectedTab, setDisconnectedTab] = useState<number>()
   const [shortcut, setShortcut] = useState('Alt+T')
   const [settings, setSettings] = useState(false)
+  const [themeProgress, setThemeProgress] = useState<number | null>(null)
   useEffect(() => {
     void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
       const target = pageTarget(tab?.pendingUrl ?? tab?.url)
@@ -52,10 +55,26 @@ function ExtensionStudio() {
   useEffect(() => {
     if (tabId === undefined) return
     let current = true
-    void sendPage(tabId, { type: 'GET_PAGE_STATUS' }).catch(() => {
+    let updated = false
+    function onProgress(message: unknown, sender: chrome.runtime.MessageSender) {
+      if (sender.tab?.id !== tabId || sender.frameId !== 0) return
+      const { type, progress } = record(message)
+      if (type !== 'THEME_PROGRESS_CHANGED') return
+      const value = readThemeProgress(progress)
+      if (value === undefined) return
+      updated = true
+      setThemeProgress(value)
+    }
+    chrome.runtime.onMessage.addListener(onProgress)
+    void sendPage(tabId, { type: 'GET_PAGE_STATUS' }).then(({ progress }) => {
+      if (current && !updated) setThemeProgress(progress ?? null)
+    }, () => {
       if (current) setDisconnectedTab(tabId)
     })
-    return () => { current = false }
+    return () => {
+      current = false
+      chrome.runtime.onMessage.removeListener(onProgress)
+    }
   }, [tabId])
   const adapter = useMemo(() => ({
     act: saveAction,
@@ -73,7 +92,7 @@ function ExtensionStudio() {
     configureStudio={() => setSettings(true)}
     targetMessage={target.kind === 'system' ? 'Browser system pages cannot be themed' : undefined}
     connectionMessage={tabId !== undefined && disconnectedTab === tabId ? 'Reload this tab to connect Chameleon.' : undefined}
-    pick={adapter.pick} shortcut={shortcut} />
+    pick={adapter.pick} shortcut={shortcut} themeProgress={themeProgress} />
     {settings && <StudioDestination close={() => setSettings(false)} />}
   </div>
 }

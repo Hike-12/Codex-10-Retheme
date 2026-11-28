@@ -3,6 +3,16 @@ import { test } from 'node:test'
 import { buildFontFaceCss, preservesSiteFont } from '../fontRegistry'
 import { defaultTheme } from '../presets'
 import { buildPaintRule, buildThemeCss } from '../themeEngine'
+import { readThemeProgress, themeScanPercent } from '../themeProgress'
+
+test('reports scan progress from the initial page size and reserves completion for scan end', () => {
+  assert.equal(themeScanPercent(0, 0), 0)
+  assert.equal(themeScanPercent(30, 120), 25)
+  assert.equal(themeScanPercent(121, 120), 99)
+  assert.equal(readThemeProgress(null), null)
+  assert.equal(readThemeProgress(99), 99)
+  for (const value of [NaN, -1, 0.5, 100, '12']) assert.equal(readThemeProgress(value), undefined)
+})
 
 test('compiles full and early theme variables with local font URLs', () => {
   const resolveUrl = (path: string) => `/${path}`

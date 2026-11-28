@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Icon } from '../components/ui/Icon'
 import { Backdrop } from './components/Backdrop'
 import { Switch } from '../components/ui/Controls'
+import { WorkProgress } from '../components/ui/WorkProgress'
 import { CustomCssDrawer } from './components/CustomCssDrawer'
 import { Geometry } from './components/Geometry'
 import { Palette } from './components/Palette'
@@ -15,7 +16,7 @@ import './studio.css'
 const tabs = ['Palette', 'Typography', 'Geometry', 'Backdrop', 'Site Rules'] as const
 type Tab = typeof tabs[number]
 
-export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, targetMessage, connectionMessage, shortcut = 'Alt+T', embedded = false }: {
+export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, targetMessage, connectionMessage, shortcut = 'Alt+T', embedded = false, themeProgress = null }: {
   studio: Studio
   hostname: string
   pick?: (() => void | Promise<void>) | undefined
@@ -25,6 +26,7 @@ export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, 
   targetMessage?: string | undefined
   connectionMessage?: string | undefined
   embedded?: boolean
+  themeProgress?: number | null
 }) {
   const [tab, setTab] = useState<Tab>('Palette')
   const [share, setShare] = useState(false)
@@ -41,6 +43,8 @@ export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, 
         <div className="ct-brand">{!embedded && <span className="ct-mark"><Icon name="studio" size={20} /></span>}<Heading>Theme Studio</Heading></div>
         <button type="button" className="ct-button ct-quiet" onClick={() => setShare(true)}>Share / Import</button>
       </div>
+      {themeProgress !== null ? <WorkProgress label="Applying theme" value={themeProgress} /> :
+        opening && <WorkProgress label="Capturing tab" />}
       <div className="ct-section-title ct-site">
         <strong title={hostname || targetMessage}>{hostname || targetMessage || 'No active website'}</strong><kbd>{shortcut}</kbd>
       </div>

@@ -6,7 +6,8 @@ import { ThemeEngine } from '../platform/domThemeEngine'
 import type { PreviewEvent, PreviewSide } from './previewProtocol'
 
 function connect(port: MessagePort, side: PreviewSide, studioOrigin: string) {
-  const engine = new ThemeEngine(document, window, (path) => new URL(path, studioOrigin).href)
+  const engine = new ThemeEngine(document, window, (path) => new URL(path, studioOrigin).href, undefined,
+    (percent) => send({ type: 'progress', percent }))
   let current: ThemeTokens | null = null
   let stopPicker: (() => void) | undefined
   let scrollFrame = 0
