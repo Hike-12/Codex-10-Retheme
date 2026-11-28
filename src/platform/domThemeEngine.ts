@@ -6,6 +6,7 @@ import { removeThemeStyles, rulesId, variablesId, withoutThemeStyles, writeTheme
 
 const batchLimit = 2500
 const media = 'img,video,canvas,picture,svg,iframe,object,embed'
+const excluded = `head,${media},[data-chameleon-ui]`
 const protectedType = 'code,pre,kbd,samp,[data-icon],[aria-hidden="true"]'
 const iconFont = /material (?:icons|symbols)|font\s*awesome|codicon|glyphicons|icomoon/i
 const headings = 'h1,h2,h3,h4,h5,h6,[role="heading"]'
@@ -16,8 +17,8 @@ function hasText(element: Element): boolean {
     Array.from(element.childNodes).some((node) => node.nodeType === 3 && node.textContent?.trim())
 }
 
-function appliesToGlyph(element: Element, view: Window): boolean {
-  if (element.closest(protectedType) || iconFont.test(view.getComputedStyle(element).fontFamily)) return true
+function appliesToGlyph(element: Element, computed: CSSStyleDeclaration, view: Window): boolean {
+  if (element.closest(protectedType) || iconFont.test(computed.fontFamily)) return true
   return [':before', ':after'].some((pseudo) => {
     const style = view.getComputedStyle(element, pseudo)
     return style.content !== 'none' && style.content !== 'normal' && iconFont.test(style.fontFamily)
@@ -44,7 +45,7 @@ function readPaint(
         ? 'accent-text'
         : classifyColor(color, 'text')
     }
-    if (!appliesToGlyph(element, view) && !element.querySelector(protectedType)) {
+    if (!appliesToGlyph(element, computed, view) && !element.querySelector(protectedType)) {
       if (theme.typography.fontFamilyId !== 'site') paint.font = element.closest(headings) ? 'heading' : 'body'
       const size = Number.parseFloat(computed.fontSize)
       if (Number.isFinite(size)) paint.fontSize = size
@@ -78,6 +79,7 @@ export class ThemeEngine {
     this.clear()
     if (!theme) return
     writeThemeStyle(this.document, variablesId, buildThemeCss(theme, this.resolveUrl))
+    writeThemeStyle(this.document, rulesId, '')
 
     const validSelectors = hiddenSelectors.filter((selector) => {
       try {
@@ -107,8 +109,13 @@ export class ThemeEngine {
               finished = true
               break
             }
-            if (!(element instanceof Element) || !element.isConnected ||
-                element.closest(`head,${media},[data-chameleon-ui]`)) continue
+            if (!(element instanceof Element) || !element.isConnected) continue
+            if (element.closest(excluded)) {
+              if (element.hasAttribute(paintAttribute)) changes.push([element, undefined])
+              continue
+            }
+            // Capture the site styles with the managed sheets temporarily disabled.
+
             const inheritedAccent = element.parentNode ? accentContext.get(element.parentNode) === true : false
             const paint = readPaint(element, this.view.getComputedStyle(element), this.view, theme, inheritedAccent)
             accentContext.set(element, paint.background ? paint.background === 'accent' : inheritedAccent)

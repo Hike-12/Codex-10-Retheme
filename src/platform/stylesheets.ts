@@ -37,7 +37,7 @@ export function writeThemeStyle(document: Document, id: StyleId, css: string): v
 }
 
 export function withoutThemeStyles(document: Document, scan: () => void): void {
-  const sheets = [variablesId, rulesId].flatMap((id) => {
+  const sheets = ([variablesId, rulesId] as const).flatMap((id) => {
     const style = findStyle(document, id)
     if (!style) return []
     const sheet = style.sheet ?? constructedSheets.get(style)
