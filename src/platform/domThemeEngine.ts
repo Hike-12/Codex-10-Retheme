@@ -6,7 +6,7 @@ import { removeThemeStyles, rulesId, variablesId, withoutThemeStyles, writeTheme
 
 const batchLimit = 2500
 const media = 'img,video,canvas,picture,svg,iframe,object,embed'
-const excluded = `head,${media},[data-chameleon-ui]`
+const excluded = 'head,[data-chameleon-ui]'
 const protectedType = 'code,pre,kbd,samp,[data-icon],[aria-hidden="true"]'
 const iconFont = /material (?:icons|symbols)|font\s*awesome|codicon|glyphicons|icomoon/i
 const headings = 'h1,h2,h3,h4,h5,h6,[role="heading"]'
@@ -133,7 +133,7 @@ export class ThemeEngine {
             // Capture the site styles with the managed sheets temporarily disabled.
 
             const inheritedAccent = element.parentNode ? accentContext.get(element.parentNode) === true : false
-            const paint = readPaint(element, this.view.getComputedStyle(element), this.view, theme, inheritedAccent)
+            const paint = element.closest(media) ? {} : readPaint(element, this.view.getComputedStyle(element), this.view, theme, inheritedAccent)
             accentContext.set(element, paint.background ? paint.background === 'accent' : inheritedAccent)
             if (validSelectors.some((selector) => element.matches(selector))) paint.hidden = true
             if (!Object.keys(paint).length) {

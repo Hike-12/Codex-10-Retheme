@@ -1,8 +1,9 @@
+import { startElementPicker } from './elementPicker'
 import { readPageReply, readPageRequest } from '../core/messages'
 import type { PageReply } from '../core/messages'
 import { createDefaultState } from '../core/presets'
 import { pageStatus, resolveSiteTheme, ruleForHost, themeById } from '../core/state'
-import type { ExtensionState, PageStatus } from '../core/types'
+import type { ExtensionState, PageStatus, ThemeTokens } from '../core/types'
 import { ThemeEngine } from '../platform/domThemeEngine'
 import { loadExtensionFonts, resolveExtensionUrl } from '../platform/extensionFonts'
 import { themeStorage } from '../platform/storage'
@@ -15,17 +16,22 @@ let signature: string | undefined
 let revision = 0
 let previewThemeId: string | undefined
 let ready = false
+let draft: ThemeTokens | undefined
+let stopPicker: (() => void) | undefined
 
 function render(): void {
   const siteTheme = resolveSiteTheme(state, hostname)
-  const theme = siteTheme && previewThemeId ? themeById(state, previewThemeId) ?? siteTheme : siteTheme
+  const theme = siteTheme && (draft ?? (previewThemeId ? themeById(state, previewThemeId) : undefined) ?? siteTheme)
   const hidden = ruleForHost(state, hostname)?.hiddenSelectors ?? []
+  if (!theme) stopPicker?.()
   const next = JSON.stringify([theme, hidden])
   if (signature === next) return
   signature = next
   engine.apply(theme, hidden)
   if (theme) loadExtensionFonts(theme.typography.fontFamilyId)
+  const before = JSON.stringify(status)
   status = pageStatus(theme)
+  if (JSON.stringify(status) === before) return
   void chrome.runtime.sendMessage({ type: 'PAGE_STATUS_CHANGED', status }).catch(() => {})
 }
 
@@ -34,6 +40,7 @@ function acceptState(value: ExtensionState): void {
   revision++
   state = value
   previewThemeId = undefined
+  draft = undefined
   render()
 }
 
@@ -64,8 +71,21 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, respond: (reply
         if (request.themeId !== undefined && !themeById(state, request.themeId)) {
           return { ok: false, error: 'Theme not found.' }
         }
+        draft = request.theme
         previewThemeId = request.themeId
         render()
+        break
+      case 'START_ELEMENT_PICKER':
+        if (!status.active) return { ok: false, error: 'Turn on this site to pick elements.' }
+        stopPicker?.()
+        stopPicker = startElementPicker(document, window, status.accent, async (selector) => {
+          const response: unknown = await chrome.runtime.sendMessage({
+            type: 'UPDATE_STUDIO', action: { type: 'hide', hostname, selector },
+          })
+          const reply = readPageReply(response)
+          if (!reply?.ok) throw new Error(reply?.error ?? 'Could not hide element.')
+          await refresh()
+        })
         break
       case 'GET_PAGE_STATUS':
         break

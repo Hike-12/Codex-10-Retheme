@@ -1,13 +1,18 @@
 import { parseColor } from './luminance'
 import { record } from './state'
-import type { PageStatus } from './types'
+import { readTheme } from './themePack'
+import { readStudioAction } from './studioActions'
+import type { StudioAction } from './studioActions'
+import type { PageStatus, ThemeTokens } from './types'
 
-type PageRequest =
+export type PageRequest =
   | { type: 'TOGGLE_SITE_THEME' }
-  | { type: 'APPLY_THEME'; themeId?: string }
+  | { type: 'APPLY_THEME'; themeId?: string; theme?: ThemeTokens }
+  | { type: 'START_ELEMENT_PICKER' }
   | { type: 'GET_PAGE_STATUS' }
 
 type WorkerRequest =
+  | { type: 'UPDATE_STUDIO'; action: StudioAction }
   | { type: 'TOGGLE_PERSISTED_SITE' }
   | { type: 'PAGE_STATUS_CHANGED'; status: PageStatus }
 
@@ -24,12 +29,17 @@ export function readPageStatus(input: unknown): PageStatus | null {
 }
 
 export function readPageRequest(input: unknown): PageRequest | null {
-  const { type, themeId } = record(input)
+  const { type, themeId, theme } = record(input)
   switch (type) {
     case 'GET_PAGE_STATUS':
+    case 'START_ELEMENT_PICKER':
     case 'TOGGLE_SITE_THEME':
       return { type }
     case 'APPLY_THEME':
+      if (theme !== undefined) {
+        const parsed = readTheme(theme)
+        return parsed ? { type, theme: parsed } : null
+      }
       if (themeId === undefined) return { type }
       return typeof themeId === 'string' ? { type, themeId } : null
     default:
@@ -38,7 +48,11 @@ export function readPageRequest(input: unknown): PageRequest | null {
 }
 
 export function readWorkerRequest(input: unknown): WorkerRequest | null {
-  const { type, status: rawStatus } = record(input)
+  const { type, status: rawStatus, action: rawAction } = record(input)
+  if (type === 'UPDATE_STUDIO') {
+    const action = readStudioAction(rawAction)
+    return action ? { type, action } : null
+  }
   if (type === 'TOGGLE_PERSISTED_SITE') return { type }
   if (type !== 'PAGE_STATUS_CHANGED') return null
   const status = readPageStatus(rawStatus)

@@ -17,8 +17,21 @@ async function relay(tabId: number, type: 'GET_PAGE_STATUS' | 'TOGGLE_SITE_THEME
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, respond: (reply: PageReply) => void) => {
   const request = readWorkerRequest(message)
+  if (!request || !sender.url) return false
   const tabId = sender.tab?.id
-  if (!request || tabId === undefined || sender.frameId !== 0 || !sender.url) return false
+  if (request.type === 'UPDATE_STUDIO') {
+    const fromPopup = sender.url === chrome.runtime.getURL('popup.html')
+    const action = request.action
+    const fromPicker = action.type === 'hide' && tabId !== undefined && sender.frameId === 0 &&
+      new URL(sender.url).hostname === action.hostname
+    if (!fromPopup && !fromPicker) return false
+    void themeStorage.act(action).then(
+      () => respond({ ok: true, status: { active: false } }),
+      () => respond({ ok: false, error: 'Could not save Studio changes.' }),
+    )
+    return true
+  }
+  if (tabId === undefined || sender.frameId !== 0) return false
   const url = new URL(sender.url)
   if (!url.hostname || !['http:', 'https:', 'ftp:'].includes(url.protocol)) return false
 
