@@ -1,5 +1,13 @@
 import { maxWallpaperUrl } from '../core/wallpaper'
 
+function encodeWallpaper(canvas: HTMLCanvasElement, quality: number): string {
+  const webp = canvas.toDataURL('image/webp', quality)
+  if (webp.startsWith('data:image/webp;base64,')) return webp
+  const jpeg = canvas.toDataURL('image/jpeg', quality)
+  if (jpeg.startsWith('data:image/jpeg;base64,')) return jpeg
+  throw new Error('This browser could not encode a WebP or JPEG wallpaper.')
+}
+
 export async function compressWallpaper(file: File): Promise<string> {
   if (!/^image\/(?:jpeg|webp|avif|png|gif|bmp)$/.test(file.type) || file.size > 20_000_000) {
     throw new Error('Choose a JPEG, PNG, WebP, AVIF, GIF, or BMP under 20 MB.')
@@ -16,7 +24,7 @@ export async function compressWallpaper(file: File): Promise<string> {
       canvas.width = Math.max(1, Math.round(image.width * scale))
       canvas.height = Math.max(1, Math.round(image.height * scale))
       context.drawImage(image, 0, 0, canvas.width, canvas.height)
-      const url = canvas.toDataURL('image/webp', quality)
+      const url = encodeWallpaper(canvas, quality)
       if (url.length <= maxWallpaperUrl) return url
     }
   } finally {

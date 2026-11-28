@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { defaultWallpaper } from '../../core/presets'
 import type { WallpaperTokens } from '../../core/types'
 import { readWallpaperUrl } from '../../core/wallpaper'
 import type { Studio } from '../useStudio'
@@ -17,12 +18,23 @@ export function Backdrop({ theme, edit }: Pick<Studio, 'theme' | 'edit'>) {
   const request = useRef(0)
   const liveEdit = useRef(edit)
   const localImage = wallpaper.url.startsWith('data:')
+  const canReset = uploading || address !== null || surfaceOpacity !== 1 ||
+    wallpaper.url !== '' || wallpaper.size !== defaultWallpaper.size || wallpaper.position !== defaultWallpaper.position ||
+    wallpaper.blurPx !== defaultWallpaper.blurPx || wallpaper.veilOpacity !== defaultWallpaper.veilOpacity ||
+    wallpaper.veilColor !== defaultWallpaper.veilColor
 
   useEffect(() => { liveEdit.current = edit }, [edit])
   useEffect(() => () => { request.current++ }, [])
 
   function update(change: Partial<WallpaperTokens>) {
     liveEdit.current((current) => ({ ...current, wallpaper: { ...current.wallpaper, ...change } }))
+  }
+
+  function clearInput() {
+    request.current++
+    setUploading(false)
+    setAddress(null)
+    setError('')
   }
 
   function applyAddress() {
@@ -32,10 +44,7 @@ export function Backdrop({ theme, edit }: Pick<Studio, 'theme' | 'edit'>) {
       setError('Enter a valid HTTP or HTTPS image URL.')
       return
     }
-    request.current++
-    setUploading(false)
-    setAddress(null)
-    setError('')
+    clearInput()
     update({ url })
   }
 
@@ -79,13 +88,16 @@ export function Backdrop({ theme, edit }: Pick<Studio, 'theme' | 'edit'>) {
             if (file) void upload(file)
           }} />
       </label>
-      {wallpaper.url && <button type="button" className="ct-button ct-remove-image" onClick={() => {
-        request.current++
-        setUploading(false)
-        setAddress(null)
-        setError('')
-        update({ url: '' })
-      }}>Remove wallpaper</button>}
+      <div className="ct-action-row">
+        {wallpaper.url && <button type="button" className="ct-button" onClick={() => {
+          clearInput()
+          update({ url: '' })
+        }}>Remove wallpaper</button>}
+        <button type="button" className="ct-button" disabled={!canReset} onClick={() => {
+          clearInput()
+          liveEdit.current((current) => ({ ...current, wallpaper: { ...defaultWallpaper }, surfaceOpacity: 1 }))
+        }}>Reset backdrop</button>
+      </div>
       {error && <p role="status" className="ct-error">{error}</p>}
     </div>
     <div className="ct-backdrop-options">

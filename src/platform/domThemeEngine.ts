@@ -128,6 +128,7 @@ export class ThemeEngine {
       scanning = true
       const walker = this.document.createTreeWalker(this.document.documentElement, this.view.NodeFilter.SHOW_ELEMENT)
       const accentContext = new WeakMap<Node, boolean>()
+      const surfaceContext = new WeakMap<Node, boolean>()
       const activeRules = new Set<string>()
       const readColor = computedColorReader(this.document)
 
@@ -151,8 +152,15 @@ export class ThemeEngine {
             // Capture the site styles with the managed sheets temporarily disabled.
 
             const inheritedAccent = element.parentNode ? accentContext.get(element.parentNode) === true : false
-            const paint = element.closest(media) ? {} : readPaint(element, this.view.getComputedStyle(element), this.view, inheritedAccent, readColor)
+            const computed = element.closest(media) ? undefined : this.view.getComputedStyle(element)
+            const paint = computed ? readPaint(element, computed, this.view, inheritedAccent, readColor) : {}
             accentContext.set(element, paint.background ? paint.background === 'accent' : inheritedAccent)
+            const withinSurface = Boolean(element.parentNode && surfaceContext.get(element.parentNode))
+            const isSurface = element.localName !== 'body' &&
+              (paint.background === 'surface' || paint.background === 'surface-elevated')
+            if (isSurface && withinSurface) paint.layeredSurface = true
+            surfaceContext.set(element, isSurface ||
+              (withinSurface && computed?.backgroundImage === 'none' && paint.background !== 'accent'))
             if (validSelectors.some((selector) => element.matches(selector))) paint.hidden = true
             if (!Object.keys(paint).length) {
               if (element.hasAttribute(paintAttribute)) changes.push([element, undefined])

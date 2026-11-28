@@ -3,6 +3,7 @@ import type { StudioAction } from './studioActions'
 import type { DomainRule, ExtensionState, ThemeTokens } from './types'
 
 export const storageKey = 'chameleon-theme-state'
+export const themeQuotaMessage = 'Extension storage is full. Remove a saved wallpaper or theme and try again.'
 
 export interface StateStorage {
   read(): Promise<unknown>

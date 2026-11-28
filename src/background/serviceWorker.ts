@@ -2,6 +2,7 @@ import { pageTarget } from '../core/pageTarget'
 import { readPageReply, readWorkerRequest } from '../core/messages'
 import type { PageReply } from '../core/messages'
 import { pageStatus, resolveSiteTheme } from '../core/state'
+import { themeQuotaMessage } from '../core/storage'
 import type { PageStatus } from '../core/types'
 import { themeStorage } from '../platform/storage'
 import { registerStudioLauncher } from './openStudio'
@@ -42,7 +43,8 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond: (reply:
     if (!fromPopup && !fromPicker) return false
     void themeStorage.act(action).then(
       () => respond({ ok: true, status: { active: false } }),
-      () => respond({ ok: false, error: 'Could not save Studio changes.' }),
+      (failure: unknown) => respond({ ok: false, error: failure instanceof Error && failure.message === themeQuotaMessage
+        ? themeQuotaMessage : 'Could not save Studio changes.' }),
     )
     return true
   }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createDefaultState, defaultTheme } from '../core/presets'
 import { normalizeTheme, ruleForHost, themeById } from '../core/state'
+import { themeQuotaMessage } from '../core/storage'
 import type { StudioAction } from '../core/studioActions'
 import type { ThemeTokens } from '../core/types'
 import { themeStorage } from '../platform/storage'
@@ -93,14 +94,15 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
         setDraft(undefined)
         setPreviewDraft(undefined)
       }
-    } catch {
+    } catch (failure) {
       if (scope.current === origin) {
         if (latest.current === entry) {
           latest.current = undefined
           setDraft(undefined)
           setPreviewDraft(undefined)
         }
-        setError('Could not save your changes.')
+        setError(failure instanceof Error && failure.message === themeQuotaMessage
+          ? themeQuotaMessage : 'Could not save your changes.')
       }
     }
   }
@@ -136,8 +138,9 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
       const saved = await storage.getState()
       if (scope.current === origin) setState(saved)
       return true
-    } catch {
-      if (scope.current === origin) setError('Could not update the theme. Try again.')
+    } catch (failure) {
+      if (scope.current === origin) setError(failure instanceof Error && failure.message === themeQuotaMessage
+        ? themeQuotaMessage : 'Could not update the theme. Try again.')
       return false
     }
   }

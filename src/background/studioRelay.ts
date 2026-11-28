@@ -1,6 +1,7 @@
 import { readBridgeRequest } from '../core/bridgeProtocol'
 import type { BridgeReply, BridgeRequest } from '../core/bridgeProtocol'
 import { record } from '../core/state'
+import { themeQuotaMessage } from '../core/storage'
 import { isTrustedStudioOrigin, studioOriginKey } from '../core/studioOrigin'
 import { themeStorage } from '../platform/storage'
 import { takeSnapshot } from './snapshotHandoff'
@@ -55,8 +56,9 @@ export function registerStudioRelay(): void {
     const url = URL.parse(sender.url)
     const request = readBridgeRequest(raw)
     if (!url || !request || sender.origin !== url.origin) return false
-    void relay(request, url, sender.tab.id).then(respond, () => {
-      respond({ type: 'BRIDGE_ERROR', message: 'The extension could not complete this Studio request.' })
+    void relay(request, url, sender.tab.id).then(respond, (failure: unknown) => {
+      respond({ type: 'BRIDGE_ERROR', message: failure instanceof Error && failure.message === themeQuotaMessage
+        ? themeQuotaMessage : 'The extension could not complete this Studio request.' })
     })
     return true
   })

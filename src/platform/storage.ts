@@ -1,4 +1,4 @@
-import { createThemeStorage, storageKey } from '../core/storage'
+import { createThemeStorage, storageKey, themeQuotaMessage } from '../core/storage'
 import type { StateStorage } from '../core/storage'
 
 function decode(value: string | null): unknown {
@@ -45,7 +45,16 @@ function extensionStorage(): StateStorage {
       return value
     },
     async write(state) {
-      await chrome.storage.local.set({ [storageKey]: state })
+      const local = chrome.storage.local
+      const bytes = new TextEncoder().encode(storageKey + JSON.stringify(state)).length
+      const [used, previous] = await Promise.all([local.getBytesInUse(null), local.getBytesInUse(storageKey)])
+      if (used - previous + bytes > local.QUOTA_BYTES) throw new Error(themeQuotaMessage)
+      try {
+        await local.set({ [storageKey]: state })
+      } catch (error) {
+        if (error instanceof Error && /QUOTA_BYTES/i.test(error.message)) throw new Error(themeQuotaMessage)
+        throw error
+      }
     },
     subscribe(listener) {
       const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
