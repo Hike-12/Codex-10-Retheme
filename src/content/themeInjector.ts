@@ -1,4 +1,5 @@
 import { startElementPicker } from './elementPicker'
+import { registerSnapshotCapture } from './snapshotCapture'
 import { readPageReply, readPageRequest } from '../core/messages'
 import type { PageReply } from '../core/messages'
 import { createDefaultState } from '../core/presets'
@@ -53,6 +54,7 @@ async function refresh(): Promise<void> {
 
 themeStorage.onStateChanged(acceptState)
 const initialized = refresh()
+registerSnapshotCapture()
 
 chrome.runtime.onMessage.addListener((message: unknown, _sender, respond: (reply: PageReply) => void) => {
   const request = readPageRequest(message)
@@ -69,6 +71,10 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, respond: (reply
         break
       }
       case 'APPLY_THEME':
+        if (!request.theme && request.themeId === undefined) {
+          await refresh()
+          break
+        }
         if (request.themeId !== undefined && !themeById(state, request.themeId)) {
           return { ok: false, error: 'Theme not found.' }
         }

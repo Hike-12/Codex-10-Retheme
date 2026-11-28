@@ -3,7 +3,7 @@
   "name": "Chameleon Theme",
   "version": "0.1.0",
   "description": "Apply a color and typography theme to the websites you use.",
-  "permissions": ["storage", "activeTab", "scripting"],
+  "permissions": ["storage", "activeTab", "scripting", "alarms"],
   "host_permissions": ["<all_urls>"],
   "icons": {
     "16": "icons/icon-16.png",
