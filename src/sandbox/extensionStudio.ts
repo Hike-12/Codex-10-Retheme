@@ -2,7 +2,7 @@ import type { BridgeRequest } from '../core/bridgeProtocol'
 import type { StudioAction } from '../core/studioActions'
 import type { ExtensionState } from '../core/types'
 import { themeStorage } from '../platform/storage'
-import { createBridgeTransport } from './bridgeTransport'
+import { BridgeUnavailable, createBridgeTransport } from './bridgeTransport'
 
 type Connection =
   | { kind: 'checking' | 'local' }
@@ -20,6 +20,7 @@ export function createExtensionStudio() {
   let connection: Connection = { kind: 'checking' }
   let remote: ExtensionState | undefined
   let pushCount = 0
+  let connectionRevision = 0
   let noticeTimer = 0
   const connections = new Set<() => void>()
   const states = new Set<(state: ExtensionState) => void>()
@@ -31,6 +32,15 @@ export function createExtensionStudio() {
   function setConnection(next: Connection) {
     connection = next
     for (const listener of connections) listener()
+  }
+
+  async function disconnect() {
+    if (!remote) return
+    remote = undefined
+    const revision = ++connectionRevision
+    setConnection({ kind: 'local' })
+    const local = await themeStorage.getState().catch(() => undefined)
+    if (!remote && connectionRevision === revision && local) publish(local)
   }
 
   const transport = createBridgeTransport((state) => {
@@ -50,9 +60,10 @@ export function createExtensionStudio() {
 
       async function probe() {
         const previousPush = pushCount
+        const revision = connectionRevision
         try {
           const reply = await transport.request({ type: 'STUDIO_PING' }, 750)
-          if (!active || reply.type !== 'EXTENSION_PONG') return
+          if (!active || revision !== connectionRevision || reply.type !== 'EXTENSION_PONG') return
           if (previousPush === pushCount || !remote) {
             remote = reply.state
             publish(remote)
@@ -61,13 +72,9 @@ export function createExtensionStudio() {
             setConnection({ kind: 'connected', version: reply.version })
           }
         } catch {
-          if (!active) return
-          if (remote) {
-            remote = undefined
-            const local = await themeStorage.getState().catch(() => undefined)
-            if (active && !remote && local) publish(local)
-          }
-          if (connection.kind === 'connected' || (++attempts >= 4 && connection.kind === 'checking')) {
+          if (!active || revision !== connectionRevision) return
+          if (remote) await disconnect()
+          if (++attempts >= 4 && connection.kind === 'checking') {
             setConnection({ kind: 'local' })
           }
         } finally {
@@ -77,6 +84,7 @@ export function createExtensionStudio() {
       void probe()
       return () => {
         active = false
+        connectionRevision++
         window.clearTimeout(timer)
         window.clearTimeout(noticeTimer)
         unsubscribe()
@@ -96,7 +104,12 @@ export function createExtensionStudio() {
     async act(action: StudioAction) {
       if (!remote) return themeStorage.act(action)
       const previousPush = pushCount
-      const reply = await transport.request(requestFor(action))
+      const revision = connectionRevision
+      const reply = await transport.request(requestFor(action)).catch((error: unknown) => {
+        if (revision === connectionRevision && error instanceof BridgeUnavailable) void disconnect()
+        throw error
+      })
+      if (revision !== connectionRevision) throw new BridgeUnavailable()
       if (reply.type !== 'EXTENSION_STATE_PUSH') throw new Error('The extension did not confirm the change.')
       if (previousPush === pushCount) {
         remote = reply.state

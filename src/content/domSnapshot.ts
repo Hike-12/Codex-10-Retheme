@@ -1,10 +1,10 @@
 import { parseSrcset, stringifySrcset } from 'srcset'
 import { hasSnapshotSize, maxSnapshotBytes } from '../core/snapshot'
 import type { TabSnapshot } from '../core/snapshot'
+import { omitSnapshotAttribute, omitSnapshotElement } from '../core/snapshotPolicy'
 import { withoutThemeStyles } from '../platform/stylesheets'
 import { readSnapshotSheet, resolveSnapshotCss, snapshotAsset } from './snapshotStyles'
 
-const omitted = 'script,meta,base,iframe,frame,frameset,object,embed,portal,fencedframe,template,noscript,foreignObject,animate,animateMotion,animateTransform,set,input[type="hidden"],[data-chameleon-ui],[id^="chameleon-theme-"]'
 const assetAttributes = new Set(['src', 'poster', 'background', 'href'])
 const computedProperties = [
   'display', 'visibility', 'color', 'background-color', 'border', 'border-radius', 'font-family', 'font-size',
@@ -41,10 +41,7 @@ function captureStyles(clone: Element, source: Element, document: Document): boo
 
 function cleanAttributes(clone: Element, source: Element, base: string): void {
   for (const { name, localName, value } of Array.from(clone.attributes)) {
-    if (name.startsWith('on') || name.startsWith('data-chameleon-') ||
-        /^data-.*(?:token|secret|password|nonce|credential)/i.test(name) ||
-        /^(?:action|formaction|ping|srcdoc|nonce|download|target|autofocus|integrity|attributionsrc|referrerpolicy)$/i.test(name) ||
-        ((clone.localName === 'a' || clone.localName === 'area') && localName === 'href' && !value.startsWith('#'))) {
+    if (omitSnapshotAttribute(clone.localName, localName, value)) {
       clone.removeAttribute(name)
     } else if (assetAttributes.has(localName)) {
       const asset = snapshotAsset(value, base)
@@ -62,7 +59,6 @@ function cleanAttributes(clone: Element, source: Element, base: string): void {
     }
   }
   if (source instanceof HTMLInputElement) {
-    clone.removeAttribute('value')
     clone.toggleAttribute('checked', source.checked)
   }
   if (source instanceof HTMLTextAreaElement) clone.textContent = ''
@@ -83,7 +79,8 @@ function clonePage(document: Document): string {
   for (const [index, clone] of copied.entries()) {
     const source = original[index]
     if (!source || (clone !== root && !root.contains(clone))) continue
-    if (clone.matches(omitted)) clone.remove()
+    if (clone !== root &&
+        omitSnapshotElement(clone.localName, clone.id, clone.getAttribute('type'), clone.hasAttribute('data-chameleon-ui'))) clone.remove()
     else if (source instanceof HTMLLinkElement || source instanceof HTMLStyleElement) {
       if (captureStyles(clone, source, document)) needsComputedStyles = true
     } else cleanAttributes(clone, source, document.baseURI)

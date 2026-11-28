@@ -2,6 +2,10 @@ import { readExtensionEnvelope, studioBridge } from '../core/bridgeProtocol'
 import type { BridgeReply, BridgeRequest } from '../core/bridgeProtocol'
 import type { ExtensionState } from '../core/types'
 
+export class BridgeUnavailable extends Error {
+  constructor() { super('The extension did not respond.') }
+}
+
 export function createBridgeTransport(onPush: (state: ExtensionState) => void) {
   const pending = new Map<string, (reply: BridgeReply | null) => void>()
 
@@ -31,7 +35,7 @@ export function createBridgeTransport(onPush: (state: ExtensionState) => void) {
         function finish(reply: BridgeReply | null) {
           pending.delete(id)
           window.clearTimeout(timer)
-          if (!reply) reject(new Error('The extension did not respond.'))
+          if (!reply) reject(new BridgeUnavailable())
           else if (reply.type === 'BRIDGE_ERROR') reject(new Error(reply.message))
           else resolve(reply)
         }

@@ -1,4 +1,4 @@
-import { readStudioOrigin, studioOriginKey } from '../core/studioOrigin'
+import { isTrustedStudioOrigin, readStudioOrigin, studioOriginKey } from '../core/studioOrigin'
 
 const id = 'chameleon-custom-studio'
 let pending = Promise.resolve()
@@ -29,9 +29,25 @@ export function syncStudioRegistration(): Promise<void> {
 
 export function registerStudioConfiguration(): void {
   const refresh = () => { void syncStudioRegistration().catch(() => {}) }
-  chrome.runtime.onInstalled.addListener(refresh)
+  const runtime: typeof chrome.runtime & {
+    onExtensionLoaded?: { addListener(listener: () => void): void }
+  } = chrome.runtime
+  const loaded = runtime.onExtensionLoaded ?? runtime.onInstalled
+  loaded.addListener(() => {
+    void syncStudioRegistration().then(reattachStudioTabs).catch(() => {})
+  })
   chrome.runtime.onStartup.addListener(refresh)
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && Object.hasOwn(changes, studioOriginKey)) refresh()
   })
+}
+
+async function reattachStudioTabs(): Promise<void> {
+  const config = await chrome.storage.local.get(studioOriginKey)
+  const tabs = await chrome.tabs.query({})
+  await Promise.all(tabs.map(async (tab) => {
+    const url = tab.url ? URL.parse(tab.url) : null
+    if (tab.id === undefined || !url || !isTrustedStudioOrigin(url.origin, config[studioOriginKey])) return
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['studioBridge.js'] }).catch(() => {})
+  }))
 }

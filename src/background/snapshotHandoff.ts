@@ -45,12 +45,18 @@ export async function takeSnapshot(tabId: number, origin: string, token: string,
     const session = await chrome.storage.session?.get(name).catch(() => undefined)
     const inSession = session?.[name] !== undefined
     const local = inSession ? undefined : await chrome.storage.local.get(name)
-    const entry = record(session?.[name] ?? local?.[name])
-    if (typeof entry.expiresAt !== 'number' || entry.expiresAt <= Date.now()) return null
+    const raw: unknown = inSession ? session?.[name] : local?.[name]
+    if (raw === undefined) return null
+    const entry = record(raw)
+    const storage = inSession ? chrome.storage.session : chrome.storage.local
+    if (typeof entry.expiresAt !== 'number' || entry.expiresAt <= Date.now()) {
+      await storage.remove(name)
+      await chrome.alarms.clear(name).catch(() => {})
+      return null
+    }
     if (entry.origin !== origin || entry.token !== token) return null
     const snapshot = readTabSnapshot(entry.snapshot)
     if (!snapshot || snapshot.hostname !== hostname) return null
-    const storage = inSession ? chrome.storage.session : chrome.storage.local
     await storage.remove(name)
     await chrome.alarms.clear(name).catch(() => {})
     return snapshot

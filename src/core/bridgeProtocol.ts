@@ -22,6 +22,19 @@ export type BridgeReply =
   | { type: 'PENDING_SNAPSHOT'; snapshot: TabSnapshot }
   | { type: 'BRIDGE_ERROR'; message: string }
 
+const requestFields = {
+  STUDIO_PING: [],
+  SYNC_THEME_UPSERT: ['theme'],
+  SYNC_THEME_DELETE: ['themeId'],
+  SYNC_DOMAIN_RULE: ['rule'],
+  SYNC_STUDIO_ACTION: ['action'],
+  REQUEST_PENDING_SNAPSHOT: ['hostname', 'token'],
+} satisfies Record<BridgeRequest['type'], readonly string[]>
+
+function containsOnly(input: Record<string, unknown>, fields: readonly string[]): boolean {
+  return Object.keys(input).every((key) => fields.includes(key))
+}
+
 export function readBridgeId(input: unknown): input is string {
   return typeof input === 'string' && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/.test(input)
 }
@@ -43,7 +56,9 @@ function matchesShape(input: unknown, sample: unknown): boolean {
 }
 
 export function readDomainRule(input: unknown): DomainRule | null {
-  const { hostname, themeId, overrides, hiddenSelectors, enabled, updatedAt } = record(input)
+  const fields = record(input)
+  if (!containsOnly(fields, ['hostname', 'themeId', 'overrides', 'hiddenSelectors', 'enabled', 'updatedAt'])) return null
+  const { hostname, themeId, overrides, hiddenSelectors, enabled, updatedAt } = fields
   if (!readBridgeHost(hostname) || !readThemeId(themeId) || typeof enabled !== 'boolean' ||
       !Array.isArray(hiddenSelectors) || hiddenSelectors.length > 250 ||
       !hiddenSelectors.every((selector: unknown): selector is string =>
@@ -57,7 +72,10 @@ export function readDomainRule(input: unknown): DomainRule | null {
 }
 
 export function readBridgeRequest(input: unknown): BridgeRequest | null {
-  const { type, theme, themeId, rule, action, hostname, token } = record(input)
+  const fields = record(input)
+  const { type, theme, themeId, rule, action, hostname, token } = fields
+  if (typeof type !== 'string' || !Object.hasOwn(requestFields, type) ||
+      !containsOnly(fields, ['type', ...requestFields[type as BridgeRequest['type']]])) return null
   switch (type) {
     case 'STUDIO_PING': return { type }
     case 'SYNC_THEME_UPSERT': {
@@ -83,7 +101,9 @@ export function readBridgeRequest(input: unknown): BridgeRequest | null {
 }
 
 export function readStudioEnvelope(input: unknown) {
-  const { namespace, direction, id, payload } = record(input)
+  const fields = record(input)
+  if (!containsOnly(fields, ['namespace', 'direction', 'id', 'payload'])) return null
+  const { namespace, direction, id, payload } = fields
   if (namespace !== studioBridge || direction !== 'studio' || !readBridgeId(id)) return null
   const request = readBridgeRequest(payload)
   return request ? { id, request } : null

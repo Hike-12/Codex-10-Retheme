@@ -94,7 +94,14 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
         setPreviewDraft(undefined)
       }
     } catch {
-      if (scope.current === origin) setError('Could not save your changes.')
+      if (scope.current === origin) {
+        if (latest.current === entry) {
+          latest.current = undefined
+          setDraft(undefined)
+          setPreviewDraft(undefined)
+        }
+        setError('Could not save your changes.')
+      }
     }
   }
 

@@ -22,6 +22,9 @@ async function relay(request: BridgeRequest, url: URL, tabId: number): Promise<B
     case 'STUDIO_PING':
       return { type: 'EXTENSION_PONG', version: chrome.runtime.getManifest().version, state: await themeStorage.getState() }
     case 'REQUEST_PENDING_SNAPSHOT': {
+      if (url.searchParams.get('mode') !== 'snapshot' || url.searchParams.get('host') !== request.hostname) {
+        return { type: 'BRIDGE_ERROR', message: 'Open this snapshot from the tab created by the extension.' }
+      }
       const snapshot = await takeSnapshot(tabId, url.origin, request.token, request.hostname)
       return snapshot ? { type: 'PENDING_SNAPSHOT', snapshot } :
         { type: 'BRIDGE_ERROR', message: 'This snapshot has expired or was already opened. Capture the tab again.' }

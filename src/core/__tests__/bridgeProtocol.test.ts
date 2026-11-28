@@ -14,6 +14,8 @@ test('accepts only routed messages and validates custom theme mutations', () => 
   assert.deepEqual(readStudioEnvelope(envelope), { id, request: { type: 'STUDIO_PING' } })
   assert.equal(readStudioEnvelope({ ...envelope, direction: 'extension' }), null)
   assert.equal(readStudioEnvelope({ ...envelope, id: 'invalid' }), null)
+  assert.equal(readStudioEnvelope({ ...envelope, source: 'extension' }), null)
+  assert.equal(readBridgeRequest({ type: 'STUDIO_PING', action: { type: 'global', enabled: false } }), null)
   assert.equal(readBridgeRequest({ type: 'SYNC_THEME_UPSERT', theme: defaultTheme }), null)
   const custom = { ...defaultTheme, id, isBuiltIn: false }
   assert.deepEqual(readBridgeRequest({ type: 'SYNC_THEME_UPSERT', theme: custom }), { type: 'SYNC_THEME_UPSERT', theme: custom })
