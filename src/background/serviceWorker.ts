@@ -4,6 +4,15 @@ import type { PageReply } from '../core/messages'
 import { pageStatus, resolveSiteTheme } from '../core/state'
 import type { PageStatus } from '../core/types'
 import { themeStorage } from '../platform/storage'
+import { registerStudioLauncher } from './openStudio'
+import { registerSnapshotCleanup } from './snapshotHandoff'
+import { registerStudioConfiguration } from './studioRegistration'
+import { registerStudioRelay } from './studioRelay'
+
+registerStudioLauncher()
+registerSnapshotCleanup()
+registerStudioRelay()
+registerStudioConfiguration()
 
 async function setBadge(tabId: number, status: PageStatus): Promise<void> {
   if (status.active) await chrome.action.setBadgeBackgroundColor({ tabId, color: status.accent })

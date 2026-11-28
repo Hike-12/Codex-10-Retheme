@@ -90,6 +90,7 @@ export class ThemeEngine {
   apply(theme: ThemeTokens | null, hiddenSelectors: readonly string[] = []): void {
     if (!theme) {
       this.clear()
+      this.markReady()
       return
     }
     const scanKey = JSON.stringify(hiddenSelectors)

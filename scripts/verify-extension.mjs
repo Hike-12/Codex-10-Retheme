@@ -19,7 +19,7 @@ assert.equal(manifest.manifest_version, 3)
 assert.equal(manifest.background.type, 'module')
 await requireFile(manifest.background.service_worker)
 assert.deepEqual(manifest.content_scripts.map((entry) => entry.run_at),
-  ['document_start', 'document_end'])
+  ['document_start', 'document_end', 'document_idle'])
 for (const entry of manifest.content_scripts) {
   assert.ok(entry.js.length)
   for (const script of entry.js) await requireFile(script)

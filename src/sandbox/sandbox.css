@@ -8,6 +8,9 @@ body { margin: 0; background: var(--studio-bg); color-scheme: dark; }
 .play-top { min-height: 44px; justify-content: space-between; gap: 12px; }
 .play-brand { font-size: 16px; line-height: 1.25; font-weight: 700; }
 .play-brand .ct-icon { color: var(--studio-accent); }
+.play-connection { display: grid; gap: 8px; justify-items: end; text-align: end; }
+.play-sync-badge { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--studio-line); border-radius: var(--studio-radius); background: var(--studio-panel); font-size: 14px; }
+.play-sync-badge i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--studio-accent); }
 .play-intro { display: grid; gap: 8px; padding-block: 8px 12px; }
 .play-intro h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1; font-weight: 700; letter-spacing: -.045em; }
 .play-intro p { color: var(--studio-muted); font-size: 18px; }

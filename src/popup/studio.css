@@ -34,6 +34,7 @@
 
 .ct-error { color: var(--studio-danger); }
 .ct-header .ct-error, .ct-header [role="status"] { margin-top: 8px; }
+.ct-studio-actions { margin-top: var(--studio-space); }
 
 
 .ct-shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 160px; overflow-y: auto; padding: 4px; scrollbar-color: #515655 var(--studio-bg); }

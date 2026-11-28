@@ -3,6 +3,7 @@ import { pageTarget } from '../core/pageTarget'
 import { record } from '../core/state'
 import { defaultStudioOrigin, readStudioOrigin, studioOriginKey } from '../core/studioOrigin'
 import { holdSnapshot } from './snapshotHandoff'
+import { syncStudioRegistration } from './studioRegistration'
 
 async function openSnapshot(tabId: number, hostname: string): Promise<void> {
   const sourceTab = await chrome.tabs.get(tabId)
@@ -20,6 +21,7 @@ async function openSnapshot(tabId: number, hostname: string): Promise<void> {
 
   const config = await chrome.storage.local.get(studioOriginKey)
   const origin = readStudioOrigin(config[studioOriginKey]) ?? defaultStudioOrigin
+  await syncStudioRegistration()
   const token = crypto.randomUUID()
   const url = new URL(origin)
   url.search = new URLSearchParams({ mode: 'snapshot', host: hostname }).toString()

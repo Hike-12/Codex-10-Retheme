@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { record } from '../core/state'
 import { Icon } from '../components/ui/Icon'
 import { startElementPicker } from '../content/elementPicker'
-import { themeStorage } from '../platform/storage'
 import { PopupApp } from '../popup/PopupApp'
 import { useStudio } from '../popup/useStudio'
+import { createExtensionStudio } from './extensionStudio'
 import { InstallGuide } from './InstallGuide'
 import { PreviewFrame } from './PreviewFrame'
 import { sites } from './sites'
 import type { SiteId } from './sites'
+import { readSnapshotLaunch, snapshotPreview } from './snapshotPreview'
 import './sandbox.css'
 
 const siteIds: readonly SiteId[] = ['docs', 'dashboard', 'feed', 'store']
@@ -18,6 +19,7 @@ interface LiveWebsite {
   id: number
   hostname: string
   html: string
+  source: 'website' | 'snapshot'
 }
 
 type WebsiteRequest = { type: 'idle' | 'loading' } | { type: 'error'; message: string }
@@ -26,7 +28,10 @@ export function SandboxApp() {
   const [site, setSite] = useState<SiteId>('docs')
   const [address, setAddress] = useState('')
   const [live, setLive] = useState<LiveWebsite>()
-  const [websiteRequest, setWebsiteRequest] = useState<WebsiteRequest>({ type: 'idle' })
+  const [launch] = useState(readSnapshotLaunch)
+  const [websiteRequest, setWebsiteRequest] = useState<WebsiteRequest>(() => launch === 'missing'
+    ? { type: 'error', message: 'This snapshot was already opened or is unavailable. Capture the tab again.' }
+    : launch ? { type: 'loading' } : { type: 'idle' })
   const [install, setInstall] = useState(false)
   const [preview, setPreview] = useState<Document | null>(null)
   const [pickerRun, setPickerRun] = useState(0)
@@ -34,13 +39,40 @@ export function SandboxApp() {
   const inflight = useRef<AbortController>(undefined)
   const stopPicker = useRef<(() => void) | undefined>(undefined)
   const hostname = live?.hostname ?? sites[site].hostname
-  const adapter = useMemo(() => ({ act: themeStorage.act }), [])
+  const extension = useMemo(createExtensionStudio, [])
+  const connection = useSyncExternalStore(extension.subscribeConnection, extension.getConnection)
+  const adapter = useMemo(() => ({ act: extension.act, storage: extension }), [extension])
+  useEffect(() => extension.start(), [extension])
   const studio = useStudio(hostname, adapter)
   const onDocument = useCallback((document: Document | null) => setPreview(document), [])
 
   useEffect(() => () => inflight.current?.abort(), [])
 
+  useEffect(() => {
+    if (!launch || launch === 'missing' || fetchId.current) return
+    if (connection.kind === 'local') {
+      setWebsiteRequest({ type: 'error', message: 'Connect the extension to open this tab snapshot.' })
+    }
+    if (connection.kind !== 'connected') return
+    const id = ++fetchId.current
+    setWebsiteRequest({ type: 'loading' })
+    const url = new URL(window.location.href)
+    url.hash = ''
+    window.history.replaceState(null, '', url.href)
+    void extension.requestSnapshot(launch.hostname, launch.token).then((snapshot) => {
+      if (fetchId.current !== id) return
+      setLive({ ...snapshot, id, source: 'snapshot', html: snapshotPreview(snapshot.html) })
+      setWebsiteRequest({ type: 'idle' })
+    }).catch((error: unknown) => {
+      if (fetchId.current === id) setWebsiteRequest({
+        type: 'error',
+        message: error instanceof Error ? error.message : 'Could not open the tab snapshot.',
+      })
+    })
+  }, [connection.kind, extension, launch])
+
   function chooseDemo(next: SiteId) {
+    fetchId.current++
     inflight.current?.abort()
     setWebsiteRequest({ type: 'idle' })
     setLive(undefined)
@@ -74,7 +106,7 @@ export function SandboxApp() {
       if (!loadedHostname) throw new Error('The website proxy is unavailable. Try a demo site.')
       const html = await response.text()
       if (controller.signal.aborted) return
-      setLive({ id, hostname: loadedHostname, html })
+      setLive({ id, hostname: loadedHostname, html, source: 'website' })
       setWebsiteRequest({ type: 'idle' })
     } catch (error) {
       if (controller.signal.aborted) return
@@ -92,7 +124,7 @@ export function SandboxApp() {
     function toggle(event: KeyboardEvent) {
       if (!event.altKey || event.shiftKey || event.ctrlKey || event.code !== 'KeyT') return
       event.preventDefault()
-      void themeStorage.act({ type: 'site', hostname, enabled: !(studio.rule?.enabled ?? true) }).catch(() => {})
+      void adapter.act({ type: 'site', hostname, enabled: !(studio.rule?.enabled ?? true) }).catch(() => {})
     }
     window.addEventListener('keydown', toggle)
     preview?.addEventListener('keydown', toggle)
@@ -100,7 +132,7 @@ export function SandboxApp() {
       window.removeEventListener('keydown', toggle)
       preview?.removeEventListener('keydown', toggle)
     }
-  }, [hostname, preview, studio.rule?.enabled])
+  }, [adapter, hostname, preview, studio.rule?.enabled])
 
   useEffect(() => () => { stopPicker.current?.() }, [preview])
   useEffect(() => { if (!studio.active) stopPicker.current?.() }, [studio.active])
@@ -126,11 +158,20 @@ export function SandboxApp() {
     onDocument,
   }
 
-  return <main className="play-shell">
+  return <main className="play-shell" data-chameleon-ui>
     <header className="play-header">
       <div className="play-top">
         <div className="play-brand"><Icon name="studio" size={20} /><span>Chameleon Theme</span></div>
-        <button className="ct-button ct-primary" type="button" onClick={() => setInstall(true)}>Get Extension (Brave &amp; Chrome)</button>
+        <div className="play-connection">
+          {connection.kind === 'connected' && <div className="play-sync-badge" role="status"
+            title={`Extension version ${connection.version}`}>
+            <i aria-hidden="true" />Extension Connected · Live Sync
+          </div>}
+          {connection.kind !== 'connected' && <button className="ct-button ct-primary" type="button" onClick={() => setInstall(true)}>
+            {connection.kind === 'local' ? 'Extension Not Detected · Install Guide' : 'Get Extension (Brave & Chrome)'}
+          </button>}
+          {connection.kind === 'connected' && connection.notice && <span className="ct-meta" role="status">{connection.notice}</span>}
+        </div>
       </div>
       <div className="play-intro">
         <h1>Website theme playground</h1>
@@ -153,13 +194,15 @@ export function SandboxApp() {
           {siteIds.map((id) => <button className="ct-button" type="button" aria-pressed={!live && site === id}
             key={id} onClick={() => chooseDemo(id)}>{sites[id].label}</button>)}
         </nav>
-        {websiteRequest.type === 'loading' && <p className="ct-meta" role="status">Fetching website…</p>}
+        {websiteRequest.type === 'loading' && <p className="ct-meta" role="status">
+          {launch && !inflight.current ? 'Opening tab snapshot…' : 'Fetching website…'}
+        </p>}
         {websiteRequest.type === 'error' && <p className="ct-error" role="alert">{websiteRequest.message}</p>}
       </div>
       <div className="play-browser">
         <div className="play-address"><Icon name="browser" /><span>{hostname}</span>
-          <span>{live ? 'Live website' : sites[site].description}</span></div>
-        {live ? <PreviewFrame key={live.id} {...comparison} remote={{ html: live.html, onEvent: (event) => {
+          <span>{live ? (live.source === 'snapshot' ? 'Tab snapshot' : 'Live website') : sites[site].description}</span></div>
+        {live ? <PreviewFrame key={live.id} {...comparison} remote={{ html: live.html, snapshot: live.source === 'snapshot', onEvent: (event) => {
           if (event.type === 'hide') void studio.act({ type: 'hide', hostname, selector: event.selector })
           if (event.type === 'toggle') void studio.act({ type: 'site', hostname, enabled: !(studio.rule?.enabled ?? true) })
         } }} /> : <PreviewFrame key={site} site={site} {...comparison} />}

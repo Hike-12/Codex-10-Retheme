@@ -9,6 +9,7 @@ const files = {
   serviceWorker: 'src/background/serviceWorker.ts',
   earlyBoot: 'src/content/earlyBoot.ts',
   themeInjector: 'src/content/themeInjector.ts',
+  studioBridge: 'src/content/studioBridge.ts',
 }
 
 const bridgeBuild = {

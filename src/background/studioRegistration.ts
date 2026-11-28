@@ -1,0 +1,37 @@
+import { readStudioOrigin, studioOriginKey } from '../core/studioOrigin'
+
+const id = 'chameleon-custom-studio'
+let pending = Promise.resolve()
+
+export function syncStudioRegistration(): Promise<void> {
+  const update = pending.then(async () => {
+    const config = await chrome.storage.local.get(studioOriginKey)
+    const origin = readStudioOrigin(config[studioOriginKey])
+    const url = origin ? new URL(origin) : undefined
+    const registered = (await chrome.scripting.getRegisteredContentScripts({ ids: [id] }))[0]
+    const isStatic = url?.protocol === 'http:' ||
+      (url?.protocol === 'https:' && /(?:^|\.)vercel\.app$/.test(url.hostname))
+    if (!url || isStatic) {
+      if (registered) await chrome.scripting.unregisterContentScripts({ ids: [id] })
+      return
+    }
+    // Chrome match patterns cannot pin the port. The bridge checks the exact origin before any exchange.
+    const matches = [`${url.protocol}//${url.hostname}/*`]
+    if (registered?.matches?.[0] === matches[0]) return
+    const script = { id, matches, js: ['studioBridge.js'], runAt: 'document_idle' } as const
+    const entry = { ...script, js: [...script.js] }
+    if (registered) await chrome.scripting.updateContentScripts([entry])
+    else await chrome.scripting.registerContentScripts([entry])
+  })
+  pending = update.catch(() => {})
+  return update
+}
+
+export function registerStudioConfiguration(): void {
+  const refresh = () => { void syncStudioRegistration().catch(() => {}) }
+  chrome.runtime.onInstalled.addListener(refresh)
+  chrome.runtime.onStartup.addListener(refresh)
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && Object.hasOwn(changes, studioOriginKey)) refresh()
+  })
+}

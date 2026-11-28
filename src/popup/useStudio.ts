@@ -7,6 +7,7 @@ import { themeStorage } from '../platform/storage'
 
 export interface StudioAdapter {
   act(action: StudioAction): Promise<unknown>
+  storage?: Pick<typeof themeStorage, 'getState' | 'onStateChanged'>
   preview?(theme: ThemeTokens): Promise<unknown>
   pick?(): void | Promise<void>
 }
@@ -17,6 +18,7 @@ interface SiteDraft {
 }
 
 export function useStudio(hostname: string, adapter: StudioAdapter) {
+  const storage = adapter.storage ?? themeStorage
   const [state, setState] = useState(createDefaultState)
   const [draft, setDraft] = useState<SiteDraft>()
   const [previewDraft, setPreviewDraft] = useState<SiteDraft>()
@@ -38,18 +40,18 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
 
   useEffect(() => {
     let acceptInitial = true
-    const unsubscribe = themeStorage.onStateChanged((value) => {
+    const unsubscribe = storage.onStateChanged((value) => {
       acceptInitial = false
       setState(value)
     })
-    void themeStorage.getState().then((value) => {
+    void storage.getState().then((value) => {
       if (acceptInitial) setState(value)
     }, () => setError('Could not read saved themes.'))
     return () => {
       acceptInitial = false
       unsubscribe()
     }
-  }, [])
+  }, [storage])
 
   useEffect(() => {
     scope.current++
@@ -84,7 +86,7 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
     const origin = scope.current
     try {
       await adapter.act({ type: 'edit', hostname, theme: entry })
-      const saved = await themeStorage.getState()
+      const saved = await storage.getState()
       if (scope.current === origin && latest.current === entry) {
         latest.current = undefined
         setState(saved)
@@ -124,7 +126,7 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
     try {
       await flush()
       await adapter.act(action)
-      const saved = await themeStorage.getState()
+      const saved = await storage.getState()
       if (scope.current === origin) setState(saved)
       return true
     } catch {

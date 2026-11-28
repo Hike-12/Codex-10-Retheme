@@ -12,7 +12,7 @@ import type { SiteId } from './sites'
 type RemoteEvent = Extract<PreviewEvent, { type: 'hide' | 'toggle' }>
 type Source = { site: SiteId; remote?: never } | {
   site?: never
-  remote: { html: string; onEvent: (event: RemoteEvent) => void }
+  remote: { html: string; snapshot?: boolean; onEvent: (event: RemoteEvent) => void }
 }
 
 export function PreviewFrame({ site, remote, theme, hidden, pickerRun, onDocument }: Source & {
@@ -126,7 +126,8 @@ export function PreviewFrame({ site, remote, theme, hidden, pickerRun, onDocumen
     if (bounds) setSplit(Math.round(Math.min(100, Math.max(0, 100 * (event.clientX - bounds.left) / bounds.width))))
   }
 
-  const sandbox = isolated ? 'allow-scripts allow-popups allow-popups-to-escape-sandbox' : undefined
+  const sandbox = remote?.snapshot ? 'allow-scripts' :
+    isolated ? 'allow-scripts allow-popups allow-popups-to-escape-sandbox' : undefined
 
   return <div className="play-preview">
     <div className="play-compare">

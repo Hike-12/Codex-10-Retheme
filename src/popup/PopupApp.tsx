@@ -15,16 +15,20 @@ import './studio.css'
 const tabs = ['Palette', 'Typography', 'Geometry', 'Backdrop', 'Site Rules'] as const
 type Tab = typeof tabs[number]
 
-export function PopupApp({ studio, hostname, pick, targetMessage, connectionMessage, shortcut = 'Alt+T' }: {
+export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, targetMessage, connectionMessage, shortcut = 'Alt+T' }: {
   studio: Studio
   hostname: string
   pick?: (() => void | Promise<void>) | undefined
+  openStudio?: (() => Promise<void>) | undefined
+  configureStudio?: () => void
   shortcut?: string
   targetMessage?: string | undefined
   connectionMessage?: string | undefined
 }) {
   const [tab, setTab] = useState<Tab>('Palette')
   const [share, setShare] = useState(false)
+  const [opening, setOpening] = useState(false)
+  const [captureError, setCaptureError] = useState('')
   const id = useId()
   const { state, rule, theme, edit, act, error } = studio
   const siteEnabled = rule?.enabled ?? true
@@ -44,6 +48,17 @@ export function PopupApp({ studio, hostname, pick, targetMessage, connectionMess
         <Switch label="Global master" checked={state.globalEnabled}
           onChange={(enabled) => void act({ type: 'global', enabled })} />
       </div>
+      {(openStudio || configureStudio) && <div className="ct-action-row ct-studio-actions">
+        {openStudio && <button type="button" className="ct-button" disabled={opening} onClick={() => {
+          setOpening(true)
+          setCaptureError('')
+          void openStudio().catch((failure: unknown) => {
+            setCaptureError(failure instanceof Error ? failure.message : 'Could not open Full Studio.')
+          }).finally(() => setOpening(false))
+        }}>{opening ? 'Capturing tab…' : 'Open in Full Studio'}</button>}
+        {configureStudio && <button type="button" className="ct-button" onClick={configureStudio}>Studio settings</button>}
+      </div>}
+      {captureError && <p role="alert" className="ct-error">{captureError}</p>}
       {connectionMessage && <p role="status" className="ct-meta">{connectionMessage}</p>}
       {error && <p role="status" className="ct-error">{error}</p>}
     </header>
