@@ -1,0 +1,72 @@
+import { useId, useState } from 'react'
+import { Switch } from './components/Controls'
+import { Geometry } from './components/Geometry'
+import { Palette } from './components/Palette'
+import { PresetShareModal } from './components/PresetShareModal'
+import { SiteRules } from './components/SiteRules'
+import { ThemeShelf } from './components/ThemeShelf'
+import { Typography } from './components/Typography'
+import type { Studio } from './useStudio'
+import './studio.css'
+
+const tabs = ['Palette', 'Typography', 'Geometry', 'Site Rules'] as const
+type Tab = typeof tabs[number]
+
+export function PopupApp({ studio, hostname, pick, shortcut = 'Alt+T' }: {
+  studio: Studio
+  hostname: string
+  pick?: (() => void | Promise<void>) | undefined
+  shortcut?: string
+}) {
+  const [tab, setTab] = useState<Tab>('Palette')
+  const [share, setShare] = useState(false)
+  const id = useId()
+  const { state, rule, theme, edit, act, error } = studio
+  const siteEnabled = rule?.enabled ?? true
+
+  return <section data-chameleon-ui className="ct-studio" aria-label="Theme Studio">
+    <header className="ct-header">
+      <div className="ct-section-title">
+        <div className="ct-brand"><span className="ct-mark" aria-hidden="true">◉</span><h1>Theme Studio</h1></div>
+        <button type="button" className="ct-button" onClick={() => setShare(true)}>Share / Import</button>
+      </div>
+      <div className="ct-section-title ct-site">
+        <strong title={hostname}>{hostname || 'No active website'}</strong><kbd>{shortcut}</kbd>
+      </div>
+      <div className="ct-switches">
+        <Switch label={siteEnabled ? 'Active on this site' : 'Site untouched'} checked={siteEnabled && Boolean(hostname)}
+          disabled={!hostname} onChange={(enabled) => void act({ type: 'site', hostname, enabled })} />
+        <Switch label="Global master" checked={state.globalEnabled}
+          onChange={(enabled) => void act({ type: 'global', enabled })} />
+      </div>
+      {error && <p role="status" className="ct-error">{error}</p>}
+    </header>
+    <div className="ct-body">
+      <ThemeShelf studio={studio} hostname={hostname} />
+      <div className="ct-tabs" role="tablist" aria-label="Theme settings" onKeyDown={(event) => {
+        const index = tabs.indexOf(tab)
+        const next = event.key === 'ArrowRight' ? tabs[(index + 1) % tabs.length] :
+          event.key === 'ArrowLeft' ? tabs[(index + tabs.length - 1) % tabs.length] :
+          event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[tabs.length - 1] : undefined
+        if (!next) return
+        event.preventDefault()
+        setTab(next)
+        event.currentTarget.querySelectorAll('button')[tabs.indexOf(next)]?.focus()
+      }}>
+        {tabs.map((item, index) => <button key={item} type="button" id={`${id}-tab-${index}`} role="tab"
+          aria-selected={tab === item} aria-controls={`${id}-panel`} tabIndex={tab === item ? 0 : -1}
+          onClick={() => setTab(item)}>{item}</button>)}
+      </div>
+      <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tabs.indexOf(tab)}`} className="ct-tabpanel">
+        {tab === 'Site Rules' ? <SiteRules studio={studio} hostname={hostname} pick={pick} /> :
+          <fieldset disabled={!hostname}>
+            {tab === 'Palette' && <Palette key={theme.id} theme={theme} edit={edit} />}
+            {tab === 'Typography' && <Typography theme={theme} edit={edit} />}
+            {tab === 'Geometry' && <Geometry theme={theme} edit={edit} />}
+          </fieldset>}
+      </div>
+    </div>
+    <footer className="ct-footer"><span><i data-active={studio.active && Boolean(hostname)} />{studio.active && hostname ? 'Live preview' : 'Theme inactive'}</span><span>{theme.name}</span></footer>
+    {share && <PresetShareModal studio={studio} close={() => setShare(false)} />}
+  </section>
+}

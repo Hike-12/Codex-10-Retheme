@@ -1,53 +1,57 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { buildFontFaceCss } from '../core/fontRegistry'
 import { readPageReply } from '../core/messages'
-import type { PageStatus } from '../core/types'
+import type { PageRequest } from '../core/messages'
+import type { StudioAction } from '../core/studioActions'
+import type { ThemeTokens } from '../core/types'
+import { PopupApp } from './PopupApp'
+import { useStudio } from './useStudio'
 import '../ui.css'
 
-async function requestPage(type: 'GET_PAGE_STATUS' | 'TOGGLE_SITE_THEME'): Promise<PageStatus> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-  if (tab?.id === undefined) throw new Error('No active tab.')
-  const response: unknown = await chrome.tabs.sendMessage(tab.id, { type }, { frameId: 0 })
+async function sendPage(tabId: number | undefined, message: PageRequest): Promise<void> {
+  if (tabId === undefined) throw new Error('No active tab.')
+  const response: unknown = await chrome.tabs.sendMessage(tabId, message, { frameId: 0 })
   const reply = readPageReply(response)
-  if (!reply?.ok) throw new Error(reply?.error ?? 'No theme status available.')
-  return reply.status
+  if (!reply?.ok) throw new Error(reply?.error ?? 'The active page is unavailable.')
 }
 
-function Popup() {
-  const [status, setStatus] = useState<PageStatus>()
-  const [busy, setBusy] = useState(true)
-  const [error, setError] = useState('')
+async function saveAction(action: StudioAction): Promise<void> {
+  const response: unknown = await chrome.runtime.sendMessage({ type: 'UPDATE_STUDIO', action })
+  const reply = readPageReply(response)
+  if (!reply?.ok) throw new Error(reply?.error ?? 'Could not save Studio changes.')
+}
 
+function ExtensionStudio() {
+  const [tab, setTab] = useState<{ hostname: string; id?: number }>({ hostname: '' })
+  const [shortcut, setShortcut] = useState('Alt+T')
   useEffect(() => {
-    void requestPage('GET_PAGE_STATUS')
-      .then(setStatus, () => setError('This page is unavailable. Open a website or reload the current tab.'))
-      .finally(() => setBusy(false))
+    void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+      if (!tab?.url || tab.id === undefined) return
+      const url = new URL(tab.url)
+      if (url.protocol === 'http:' || url.protocol === 'https:') setTab({ id: tab.id, hostname: url.hostname })
+    }).catch(() => {})
+    void chrome.commands.getAll().then((commands) => {
+      setShortcut(commands.find(({ name }) => name === 'toggle-theme')?.shortcut || 'Unassigned')
+    }).catch(() => {})
   }, [])
+  const adapter = useMemo(() => ({
+    act: saveAction,
+    preview: (theme: ThemeTokens) =>
+      sendPage(tab.id, { type: 'APPLY_THEME', theme }),
+    pick: async () => {
+      await sendPage(tab.id, { type: 'START_ELEMENT_PICKER' })
+      window.close()
+    },
+  }), [tab.id])
+  const studio = useStudio(tab.hostname, adapter)
 
-  function toggle() {
-    setBusy(true)
-    setError('')
-    void requestPage('TOGGLE_SITE_THEME')
-      .then(setStatus, () => setError('Could not change this site. Try reloading the tab.'))
-      .finally(() => setBusy(false))
-  }
-
-  return (
-    <main data-chameleon-ui className="w-72 border border-zinc-800 bg-zinc-950 p-5 text-sm text-zinc-100">
-      <h1 className="text-base font-semibold">Chameleon Theme</h1>
-      <p aria-live="polite" className="mt-2 text-zinc-400">
-        {status?.active ? status.name : status ? 'Theme off for this site' : busy ? 'Checking this tab…' : error}
-      </p>
-      {status && (
-        <button type="button" aria-pressed={status.active} disabled={busy} onClick={toggle}
-          className="mt-4 min-h-10 w-full rounded-md border border-zinc-700 px-3 font-medium hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300 disabled:opacity-60">
-          Theme this site
-        </button>
-      )}
-      {status && error && <p role="status" className="mt-3 text-zinc-400">{error}</p>}
-    </main>
-  )
+  return <div className="ct-popup-root"><PopupApp studio={studio} hostname={tab.hostname}
+    pick={adapter.pick} shortcut={shortcut} /></div>
 }
 
+const fonts = document.createElement('style')
+fonts.textContent = buildFontFaceCss((path) => chrome.runtime.getURL(path))
+document.head.append(fonts)
 const root = document.getElementById('root')
-if (root) createRoot(root).render(<Popup />)
+if (root) createRoot(root).render(<ExtensionStudio />)
