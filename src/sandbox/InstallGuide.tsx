@@ -1,9 +1,10 @@
+import { Icon } from '../components/ui/Icon'
 import { Modal } from '../components/ui/Modal'
 
 export function InstallGuide({ close }: { close: () => void }) {
   return <Modal title="Get Extension (Brave & Chrome)" close={close}>
     <div className="ct-panel play-install">
-      <a className="ct-button ct-primary" href="/chameleon-theme.zip" download>Download Extension (.zip)</a>
+      <a className="ct-button ct-primary" href="/chameleon-theme.zip" download><Icon name="download" />Download Extension (.zip)</a>
       <ol>
         <li>Download and extract the ZIP to a folder.</li>
         <li>Open <code>brave://extensions</code> in Brave or <code>chrome://extensions</code> in Chrome.</li>

@@ -1,3 +1,5 @@
+import { iconPaths, iconStroke } from '../components/ui/iconPaths'
+
 const hostId = 'chameleon-picker-host'
 const activePickers = new WeakMap<Document, () => void>()
 
@@ -43,8 +45,9 @@ export function startElementPicker(
   sheet.replaceSync(`
     :host{all:initial!important;display:block!important;position:fixed!important;inset:0!important;z-index:2147483647!important;pointer-events:none!important;overflow:visible!important;color-scheme:dark!important}
     *{box-sizing:border-box}
-    .tip,.tag{position:fixed;background:#141618;color:#fafafa;border:1px solid #505457;border-radius:6px;padding:8px 12px;font:600 12px system-ui,sans-serif}
-    .tip{top:14px;left:50%;translate:-50%;white-space:nowrap}
+    .tip,.tag{position:fixed;background:#141618;color:#fafafa;border:1px solid #505457;border-radius:6px;padding:8px 12px;font:600 12px/1.4 "Chameleon Space Grotesk",system-ui,sans-serif}
+    .tip{top:12px;left:50%;translate:-50%;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 24px)}
+    .tip svg{flex:none}
     .tag{padding:4px 7px;max-width:80vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:monospace}
     .box{position:fixed;outline:2px solid var(--picker-accent,#bded9a);outline-offset:-2px;background:color-mix(in srgb,var(--picker-accent,#bded9a) 11%,transparent)}
     [hidden]{display:none!important}
@@ -57,7 +60,20 @@ export function startElementPicker(
   tag.className = 'tag'
   tip.className = 'tip'
   tip.setAttribute('role', 'status')
-  tip.textContent = 'Click to hide element · Esc to cancel'
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  const path = document.createElementNS(svg.namespaceURI, 'path')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('width', '16')
+  svg.setAttribute('height', '16')
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke', 'currentColor')
+  svg.setAttribute('stroke-width', String(iconStroke))
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('stroke-linejoin', 'round')
+  svg.setAttribute('aria-hidden', 'true')
+  path.setAttribute('d', iconPaths.target)
+  svg.append(path)
+  tip.append(svg, 'Click to hide element. Esc to cancel.')
   box.style.setProperty('--picker-accent', accent)
   box.hidden = tag.hidden = true
   shadow.append(box, tag, tip)

@@ -59,7 +59,7 @@ export function Backdrop({ theme, edit }: Pick<Studio, 'theme' | 'edit'>) {
 
   const tint = /^#[a-f\d]{6}$/i.test(wallpaper.veilColor) ? wallpaper.veilColor : '#000000'
 
-  return <div className="ct-panel ct-backdrop">
+  return <div className="ct-panel">
     <label className="ct-stack">
       <span>Wallpaper URL</span>
       <input className="ct-field" type="url" value={address ?? (localImage ? '' : wallpaper.url)}

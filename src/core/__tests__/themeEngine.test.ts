@@ -23,6 +23,8 @@ test('paint rules retain source alpha and declare important properties', () => {
     /background-color:color-mix\(in srgb,var\(--ct-surface\) 40%,transparent\)!important/)
   assert.match(buildPaintRule(3, { text: 'text', font: 'heading' }), /font-family:var\(--ct-heading-font\)!important/)
   assert.doesNotMatch(buildPaintRule(4, { text: 'text' }), /font-family/)
+  const options = buildPaintRule(5, { font: 'body', radius: true, shadow: true })
+  for (const option of ['font', 'radius', 'shadow']) assert.ok(options.includes(`data-chameleon-options~="${option}"`))
 })
 
 test('preserves real icon and monospace fonts without matching similar body font names', () => {

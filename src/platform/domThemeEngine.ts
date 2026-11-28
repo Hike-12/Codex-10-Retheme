@@ -2,7 +2,7 @@ import { preservesSiteFont } from '../core/fontRegistry'
 import { classifyColor } from '../core/luminance'
 import type { Color } from '../core/luminance'
 import { computedColorReader } from './computedColor'
-import { buildPaintRule, buildThemeCss, paintAttribute } from '../core/themeEngine'
+import { buildPaintRule, buildThemeCss, paintAttribute, paintOptionsAttribute } from '../core/themeEngine'
 import type { PaintRule } from '../core/themeEngine'
 import type { ThemeTokens } from '../core/types'
 import { sanitizeCustomCss } from './customCss'
@@ -32,7 +32,6 @@ function readPaint(
   element: Element,
   computed: CSSStyleDeclaration,
   view: Window,
-  theme: ThemeTokens,
   onAccent: boolean,
   parseColor: (value: string) => Color | null,
 ): PaintRule {
@@ -52,7 +51,7 @@ function readPaint(
         : classifyColor(color, 'text')
     }
     if (!appliesToGlyph(element, computed, view) && !element.querySelector(protectedType)) {
-      if (theme.typography.fontFamilyId !== 'site') paint.font = element.closest(headings) ? 'heading' : 'body'
+      paint.font = element.closest(headings) ? 'heading' : 'body'
       const size = Number.parseFloat(computed.fontSize)
       if (Number.isFinite(size)) paint.fontSize = size
     }
@@ -63,8 +62,8 @@ function readPaint(
     return color && color.a > 0 && Number.parseFloat(computed.getPropertyValue(`border-${side}-width`)) > 0
   })
   if (borders.length) paint.borders = borders.join(' ')
-  if (theme.geometry.borderRadius !== null && (borders.length || paint.background)) paint.radius = true
-  if (theme.geometry.stripShadows && computed.boxShadow !== 'none') paint.shadow = true
+  if (borders.length || paint.background) paint.radius = true
+  if (computed.boxShadow !== 'none') paint.shadow = true
   return paint
 }
 
@@ -79,11 +78,13 @@ export class ThemeEngine {
   private customSource = ''
   private customRules = ''
   private paintRules = ''
+  private firstPaintReady = false
 
   constructor(
     private readonly document: Document,
     private readonly view: Window & typeof globalThis,
     private readonly resolveUrl: (path: string) => string,
+    private readonly onFirstPaint?: () => void,
   ) {}
 
   apply(theme: ThemeTokens | null, hiddenSelectors: readonly string[] = []): void {
@@ -91,20 +92,23 @@ export class ThemeEngine {
       this.clear()
       return
     }
-    const scanKey = JSON.stringify([
-      theme.typography.fontFamilyId === 'site',
-      theme.geometry.borderRadius === null,
-      theme.geometry.stripShadows,
-      hiddenSelectors,
-    ])
+    const scanKey = JSON.stringify(hiddenSelectors)
+    const paintOptions = [
+      theme.typography.fontFamilyId !== 'site' ? 'font' : '',
+      theme.geometry.borderRadius !== null ? 'radius' : '',
+      theme.geometry.stripShadows ? 'shadow' : '',
+    ].filter(Boolean).join(' ')
+    const root = this.document.documentElement
     const css = buildThemeCss(theme, this.resolveUrl)
     if (scanKey === this.scanKey) {
+      if (root.getAttribute(paintOptionsAttribute) !== paintOptions) root.setAttribute(paintOptionsAttribute, paintOptions)
       writeThemeStyle(this.document, variablesId, css)
       this.updateCustomCss(theme.customCss ?? '')
       return
     }
     this.clear(true)
     this.scanKey = scanKey
+    root.setAttribute(paintOptionsAttribute, paintOptions)
     writeThemeStyle(this.document, variablesId, css)
     writeThemeStyle(this.document, rulesId, '')
     this.updateCustomCss(theme.customCss ?? '')
@@ -146,7 +150,7 @@ export class ThemeEngine {
             // Capture the site styles with the managed sheets temporarily disabled.
 
             const inheritedAccent = element.parentNode ? accentContext.get(element.parentNode) === true : false
-            const paint = element.closest(media) ? {} : readPaint(element, this.view.getComputedStyle(element), this.view, theme, inheritedAccent, readColor)
+            const paint = element.closest(media) ? {} : readPaint(element, this.view.getComputedStyle(element), this.view, inheritedAccent, readColor)
             accentContext.set(element, paint.background ? paint.background === 'accent' : inheritedAccent)
             if (validSelectors.some((selector) => element.matches(selector))) paint.hidden = true
             if (!Object.keys(paint).length) {
@@ -187,6 +191,7 @@ export class ThemeEngine {
         if (!finished) this.idle = this.view.requestIdleCallback(chunk, { timeout: 120 })
         else {
           scanning = false
+          this.markReady()
           if (restart) {
             restart = false
             this.idle = this.view.requestIdleCallback(scan, { timeout: 120 })
@@ -207,7 +212,7 @@ export class ThemeEngine {
     const managed = `#${variablesId},#${rulesId},[data-chameleon-ui]`
     this.observer = new this.view.MutationObserver((records) => {
       if (records.some(({ target, type, attributeName, addedNodes, removedNodes }) => {
-        if (attributeName === paintAttribute) return false
+        if (attributeName === paintAttribute || attributeName === paintOptionsAttribute) return false
         const element = target instanceof this.view.Element ? target : target.parentElement
         if (element?.closest(managed) && attributeName !== 'data-chameleon-ui') return false
         if (type !== 'childList') return true
@@ -232,6 +237,12 @@ export class ThemeEngine {
       attributes: true,
     })
     scan()
+  }
+
+  private markReady(): void {
+    if (this.firstPaintReady) return
+    this.firstPaintReady = true
+    this.onFirstPaint?.()
   }
 
   private updateCustomCss(css: string): void {
@@ -259,6 +270,7 @@ export class ThemeEngine {
     this.customRules = ''
     this.paintRules = ''
     removeThemeStyles(this.document, keepVariables)
+    this.document.documentElement?.removeAttribute(paintOptionsAttribute)
     this.document.querySelectorAll(`[${paintAttribute}]`).forEach((element) => {
       element.removeAttribute(paintAttribute)
     })

@@ -20,7 +20,7 @@ function ColorField({ label, color, onChange }: { label: string; color: string; 
       setInput(undefined)
       onChange(event.currentTarget.value)
     }} />
-    <input aria-label={`${label} hex`} value={input ?? hex} maxLength={7} spellCheck={false}
+    <input type="text" aria-label={`${label} hex`} value={input ?? hex} maxLength={7} spellCheck={false}
       onChange={(event) => {
         const next = event.currentTarget.value
         setInput(next)

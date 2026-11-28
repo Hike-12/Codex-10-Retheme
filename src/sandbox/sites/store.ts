@@ -1,3 +1,4 @@
+import { iconMarkup } from '../../components/ui/iconPaths'
 import chair from '../images/chair.jpg'
 import lamp from '../images/lamp.jpg'
 import bag from '../images/bag.jpg'
@@ -24,7 +25,7 @@ export const store = {
     <button data-add="${item.name}" data-price="${item.price}">Add to cart</button></div></article>`).join('')}</div>
   <p id="shipping" class="card" style="margin-top:16px">Standard shipping is free on orders over $120.</p>
 </main>
-<dialog id="cart"><div class="fixture-row"><h2>Your cart</h2><button type="button" data-action="close" aria-label="Close cart">×</button></div>
+<dialog id="cart"><div class="fixture-row"><h2>Your cart</h2><button type="button" data-action="close" aria-label="Close cart">${iconMarkup('close')}</button></div>
   <div data-cart-items><p>Your cart is empty.</p></div><p><strong data-cart-total>$0.00</strong></p>
   <form data-fixture-form><label>Email <input type="email" placeholder="you@example.com" required></label><button type="submit">Demo checkout</button><p role="status"></p></form>
 </dialog>`,

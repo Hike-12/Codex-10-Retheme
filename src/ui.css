@@ -68,8 +68,8 @@
 .ct-button.ct-primary:not(:disabled):active { background: var(--studio-accent-border); }
 .ct-button.ct-danger { color: var(--studio-danger); }
 .ct-field:hover:not(:disabled) { border-color: var(--studio-accent-border); }
-:is(.ct-studio, .ct-modal, .play-main) :focus-visible {
+:is(.ct-studio, .ct-modal, .play-main, .play-header) :focus-visible {
   outline: 2px solid var(--studio-accent);
   outline-offset: 2px;
 }
-:is(.ct-studio, .ct-modal, .play-main) :disabled { opacity: .55; cursor: not-allowed; }
+:is(.ct-studio, .ct-modal, .play-main, .play-header) :disabled { opacity: .55; cursor: not-allowed; }

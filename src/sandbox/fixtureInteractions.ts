@@ -70,8 +70,6 @@ export function connectFixtures(themed: Document, original: Document): () => voi
         const count = Number.parseInt(label.textContent ?? '', 10)
         control.setAttribute('aria-pressed', String(!liked))
         label.textContent = `${count + (liked ? -1 : 1)} likes`
-        const glyph = control.firstElementChild
-        if (glyph) glyph.textContent = liked ? '♡' : '♥'
       }
     }
   }, options)

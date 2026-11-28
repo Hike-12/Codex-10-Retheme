@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { record } from '../core/state'
+import { Icon } from '../components/ui/Icon'
 import { startElementPicker } from '../content/elementPicker'
 import { themeStorage } from '../platform/storage'
 import { PopupApp } from '../popup/PopupApp'
@@ -126,19 +127,24 @@ export function SandboxApp() {
   }
 
   return <main className="play-shell">
+    <header className="play-header">
+      <div className="play-top">
+        <div className="play-brand"><Icon name="studio" size={20} /><span>Chameleon Theme</span></div>
+        <button className="ct-button ct-primary" type="button" onClick={() => setInstall(true)}>Get Extension (Brave &amp; Chrome)</button>
+      </div>
+      <div className="play-intro">
+        <h1>Website theme playground</h1>
+        <p>Try a theme on a demo or preview a public website.</p>
+      </div>
+    </header>
     <aside className="play-studio">
       <PopupApp studio={studio} hostname={hostname} pick={pick} />
     </aside>
     <section className="play-main" aria-label="Live playground">
-      <header className="play-top">
-        <div className="play-brand"><img src="/icons/icon-32.png" alt="" width="24" height="24" />
-          <div><h2>Chameleon Theme</h2><span>Live playground</span></div>
-        </div>
-        <button className="ct-button ct-primary" type="button" onClick={() => setInstall(true)}>Get Extension (Brave &amp; Chrome)</button>
-      </header>
       <div className="play-sources">
         <form className="play-url" onSubmit={(event) => { event.preventDefault(); void loadWebsite() }}>
-          <input className="ct-field" aria-label="Website URL" type="text" inputMode="url" maxLength={4096}
+          <label className="sr-only" htmlFor="play-url">Website URL</label>
+          <input id="play-url" className="ct-field" type="text" inputMode="url" maxLength={4096}
             required value={address} onChange={(event) => setAddress(event.currentTarget.value)}
             placeholder="Paste any website URL, e.g. https://news.ycombinator.com" />
           <button className="ct-button ct-primary" type="submit">Fetch &amp; Customize</button>
@@ -151,7 +157,7 @@ export function SandboxApp() {
         {websiteRequest.type === 'error' && <p className="ct-error" role="alert">{websiteRequest.message}</p>}
       </div>
       <div className="play-browser">
-        <div className="play-address"><span aria-hidden="true">● ● ●</span><span>{hostname}</span>
+        <div className="play-address"><Icon name="browser" /><span>{hostname}</span>
           <span>{live ? 'Live website' : sites[site].description}</span></div>
         {live ? <PreviewFrame key={live.id} {...comparison} remote={{ html: live.html, onEvent: (event) => {
           if (event.type === 'hide') void studio.act({ type: 'hide', hostname, selector: event.selector })

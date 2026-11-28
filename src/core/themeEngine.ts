@@ -4,6 +4,7 @@ import type { ColorRole } from './luminance'
 import type { ThemeTokens } from './types'
 
 export const paintAttribute = 'data-chameleon-paint'
+export const paintOptionsAttribute = 'data-chameleon-options'
 
 export interface PaintRule {
   background?: ColorRole
@@ -103,16 +104,21 @@ export function buildPaintRule(id: number, paint: PaintRule): string {
   }
   if (paint.text) add('color', `var(--ct-${paint.text})`)
   for (const side of paint.borders?.split(' ') ?? []) add(`border-${side}-color`, 'var(--ct-border)')
-  if (paint.font) add('font-family', paint.font === 'heading' ? 'var(--ct-heading-font)' : 'var(--ct-font)')
   if (paint.fontSize !== undefined) {
     add('font-size', `calc(${paint.fontSize}px * var(--ct-font-scale))`)
     add('line-height', 'var(--ct-line-height)')
     add('letter-spacing', 'var(--ct-letter-spacing)')
   }
-  if (paint.radius) add('border-radius', 'var(--ct-radius)')
-  if (paint.shadow) add('box-shadow', 'none')
   if (paint.hidden) add('display', 'none')
   // Match the paint marker while reserving priority over compound site ID selectors.
   const selector = `[${paintAttribute}="${id}"]`
-  return `:is(#chameleon-theme-rules#chameleon-theme-rules#chameleon-theme-rules,${selector})${selector}{${declarations.join('')}}`
+  const target = `:is(#chameleon-theme-rules#chameleon-theme-rules#chameleon-theme-rules,${selector})${selector}`
+  const rule = declarations.length ? `${target}{${declarations.join('')}}` : ''
+  function optional(option: string, declaration: string): string {
+    return `:where(:root[${paintOptionsAttribute}~="${option}"]) ${target}{${declaration}!important;}`
+  }
+  return rule
+    + (paint.font ? optional('font', `font-family:var(--ct-${paint.font === 'heading' ? 'heading-' : ''}font)`) : '')
+    + (paint.radius ? optional('radius', 'border-radius:var(--ct-radius)') : '')
+    + (paint.shadow ? optional('shadow', 'box-shadow:none') : '')
 }

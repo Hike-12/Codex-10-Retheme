@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
+import { Icon } from '../components/ui/Icon'
 import { record } from '../core/state'
 import type { ThemeTokens } from '../core/types'
 import { ThemeEngine } from '../platform/domThemeEngine'
@@ -114,11 +115,10 @@ export function PreviewFrame({ site, remote, theme, hidden, pickerRun, onDocumen
     if (!loaded.current.after || !loaded.current.before || !themed?.defaultView || !original) return
     connection.current?.()
     engine.current?.clear()
-    engine.current = new ThemeEngine(themed, themed.defaultView, (path) => `/${path}`)
+    engine.current = new ThemeEngine(themed, themed.defaultView, (path) => `/${path}`, () => setReady(true))
     engine.current.apply(theme, hidden)
     connection.current = connectFixtures(themed, original)
     onDocument(themed)
-    setReady(true)
   }
 
   function move(event: PointerEvent) {
@@ -131,7 +131,7 @@ export function PreviewFrame({ site, remote, theme, hidden, pickerRun, onDocumen
   return <div className="play-preview">
     <div className="play-compare">
       <span>Original</span>
-      <input type="range" min={0} max={100} value={split} aria-label="Before and after comparison"
+      <input className="ct-range" type="range" min={0} max={100} value={split} aria-label="Before and after comparison"
         onChange={(event) => setSplit(event.currentTarget.valueAsNumber)} />
       <span>Themed</span>
     </div>
@@ -143,7 +143,7 @@ export function PreviewFrame({ site, remote, theme, hidden, pickerRun, onDocumen
       <div aria-hidden="true" className="play-wipe" style={{ left: `${split}%` }}
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); move(event) }}
         onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event) }}>
-        <span>‹ ›</span>
+        <span><Icon name="compare" size={20} /></span>
       </div>
       {!ready && <div className="play-loading" role="status">
         {failed ? 'Could not start the preview. Try another URL or a demo site.' : 'Loading website'}
