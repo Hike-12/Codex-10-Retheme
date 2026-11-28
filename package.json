@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run build:ext && vite build && node scripts/package-extension.mjs",
     "build:ext": "vite build --mode extension-popup && vite build --mode extension-serviceWorker && vite build --mode extension-earlyBoot && vite build --mode extension-themeInjector",
     "preview": "vite preview"
   },
@@ -25,6 +25,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "fflate": "^0.8.3",
     "tailwindcss": "^4.1.0",
     "typescript": "~5.9.0",
     "vite": "^7.0.0"
