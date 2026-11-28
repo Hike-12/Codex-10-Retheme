@@ -1,4 +1,4 @@
-import { Modal } from '../popup/components/Modal'
+import { Modal } from '../components/ui/Modal'
 
 export function InstallGuide({ close }: { close: () => void }) {
   return <Modal title="Get Extension (Brave & Chrome)" close={close}>

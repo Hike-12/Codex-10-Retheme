@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
+import { Icon } from '../components/ui/Icon'
 import { Backdrop } from './components/Backdrop'
-import { Switch } from './components/Controls'
+import { Switch } from '../components/ui/Controls'
 import { CustomCssDrawer } from './components/CustomCssDrawer'
 import { Geometry } from './components/Geometry'
 import { Palette } from './components/Palette'
@@ -31,11 +32,11 @@ export function PopupApp({ studio, hostname, pick, targetMessage, connectionMess
   return <section data-chameleon-ui className="ct-studio" aria-label="Theme Studio">
     <header className="ct-header">
       <div className="ct-section-title">
-        <div className="ct-brand"><span className="ct-mark" aria-hidden="true">◉</span><h1>Theme Studio</h1></div>
+        <div className="ct-brand"><span className="ct-mark"><Icon name="studio" size={20} /></span><h1>Theme Studio</h1></div>
         <button type="button" className="ct-button" onClick={() => setShare(true)}>Share / Import</button>
       </div>
       <div className="ct-section-title ct-site">
-        <strong title={hostname}>{hostname || targetMessage || 'No active website'}</strong><kbd>{shortcut}</kbd>
+        <strong title={hostname || targetMessage}>{hostname || targetMessage || 'No active website'}</strong><kbd>{shortcut}</kbd>
       </div>
       <div className="ct-switches">
         <Switch label={siteEnabled ? 'Active on this site' : 'Site untouched'} checked={siteEnabled && Boolean(hostname)}
@@ -62,7 +63,7 @@ export function PopupApp({ studio, hostname, pick, targetMessage, connectionMess
           aria-selected={tab === item} aria-controls={`${id}-panel`} tabIndex={tab === item ? 0 : -1}
           onClick={() => setTab(item)}>{item}</button>)}
       </div>
-      <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tabs.indexOf(tab)}`} className="ct-tabpanel">
+      <div id={`${id}-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${id}-tab-${tabs.indexOf(tab)}`} className="ct-tabpanel">
         {tab === 'Site Rules' ? <SiteRules studio={studio} hostname={hostname} pick={pick} /> :
           <fieldset disabled={!hostname}>
             {tab === 'Palette' && <Palette key={theme.id} theme={theme} edit={edit} />}

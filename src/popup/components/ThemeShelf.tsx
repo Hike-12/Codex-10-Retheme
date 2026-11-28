@@ -29,7 +29,7 @@ export function ThemeShelf({ studio, hostname }: { studio: Studio; hostname: str
         const font = fontFaces.find((face) => face.id === id)?.family ??
           (id === 'editorial' ? 'Editorial Pair' : 'Site Default')
         return <button className="ct-preset" key={item.id} type="button" disabled={!hostname}
-          aria-pressed={theme.id === item.id} title={`Apply ${item.name}`}
+          aria-pressed={theme.id === item.id} title={`Apply ${item.name}`} data-preset-id={item.id}
           onClick={() => {
             setEditing(false)
             setConfirmDelete(false)

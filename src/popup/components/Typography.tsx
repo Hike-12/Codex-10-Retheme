@@ -1,7 +1,7 @@
 import { fontFaces, fontStack } from '../../core/fontRegistry'
 import type { FontFamilyId } from '../../core/types'
 import type { Studio } from '../useStudio'
-import { Slider } from './Controls'
+import { Slider } from '../../components/ui/Controls'
 
 const fonts = [{ id: 'site', family: 'Site Default' }, ...fontFaces, { id: 'editorial', family: 'Editorial Pair' }] as const
 

@@ -1,6 +1,6 @@
 import type { ThemeTokens } from '../../core/types'
 import type { Studio } from '../useStudio'
-import { Slider, Switch } from './Controls'
+import { Slider, Switch } from '../../components/ui/Controls'
 
 export function Geometry({ theme, edit }: Pick<Studio, 'theme' | 'edit'>) {
   const geometry = theme.geometry

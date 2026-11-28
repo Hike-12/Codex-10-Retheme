@@ -1,8 +1,75 @@
 @import "tailwindcss";
 
+:root {
+  --studio-bg: #111213;
+  --studio-panel: #181a1b;
+  --studio-raised: #1e2021;
+  --studio-line: #36393a;
+  --studio-ink: #f1f2ed;
+  --studio-muted: #a6aba6;
+  --studio-accent: #c6ef9b;
+  --studio-border-strong: #717772;
+  --studio-accent-ink: #172011;
+  --studio-accent-hover: #d6f6bd;
+  --studio-accent-surface: #263128;
+  --studio-accent-border: #9cbd7f;
+  --studio-danger: #ffb8ad;
+  --studio-radius: 6px;
+  --studio-space: 8px;
+  --studio-inset: 12px;
+  --studio-sans: "Chameleon Space Grotesk", system-ui, sans-serif;
+  --studio-mono: "Chameleon JetBrains Mono", monospace;
+}
+
 @layer base {
   [data-chameleon-ui] {
     font-family: system-ui, sans-serif;
     color-scheme: dark;
   }
 }
+
+.ct-button, .ct-field {
+  min-width: 0;
+  min-height: 32px;
+  max-width: 100%;
+  padding-inline: 8px;
+  border: 1px solid var(--studio-border-strong);
+  border-radius: var(--studio-radius);
+  background: var(--studio-panel);
+  color: var(--studio-ink);
+}
+.ct-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-block: 4px;
+  font-weight: 600;
+  font-size: var(--studio-control-size, 12px);
+  text-align: center;
+  cursor: pointer;
+}
+.ct-field { padding-block: 4px; }
+.ct-icon { flex: none; display: block; }
+.ct-range { height: 28px; min-width: 0; accent-color: var(--studio-accent); cursor: pointer; }
+.ct-range:not(:disabled):hover { accent-color: var(--studio-accent-hover); }
+.ct-range:not(:disabled):active { accent-color: var(--studio-accent-border); }
+.ct-switch:not(:has(:disabled)):hover input { border-color: var(--studio-accent-border); }
+.ct-switch:has(:disabled) { cursor: not-allowed; }
+.ct-button:not(:disabled):hover, .ct-preset:not(:disabled):hover, .ct-font:hover, .ct-tabs button:hover {
+  background: var(--studio-raised);
+  border-color: var(--studio-accent-border);
+}
+.ct-button:not(:disabled):active, .ct-preset:not(:disabled):active, .ct-tabs button:active {
+  background: var(--studio-accent-surface);
+}
+.ct-button.ct-primary { background: var(--studio-accent); color: var(--studio-accent-ink); border-color: var(--studio-accent); }
+.ct-button.ct-primary:not(:disabled):hover { background: var(--studio-accent-hover); }
+.ct-button.ct-primary:not(:disabled):active { background: var(--studio-accent-border); }
+.ct-button.ct-danger { color: var(--studio-danger); }
+.ct-field:hover:not(:disabled) { border-color: var(--studio-accent-border); }
+:is(.ct-studio, .ct-modal, .play-main) :focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 2px;
+}
+:is(.ct-studio, .ct-modal, .play-main) :disabled { opacity: .55; cursor: not-allowed; }

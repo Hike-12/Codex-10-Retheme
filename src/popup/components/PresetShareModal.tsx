@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { decodeThemePack, encodeThemePack } from '../../core/themePack'
 import type { ThemeTokens } from '../../core/types'
 import type { Studio } from '../useStudio'
-import { Modal } from './Modal'
+import { Modal } from '../../components/ui/Modal'
 
 export function PresetShareModal({ studio, close }: { studio: Studio; close: () => void }) {
   const { state, theme, act } = studio

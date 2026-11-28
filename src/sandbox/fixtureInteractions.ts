@@ -53,7 +53,9 @@ export function connectFixtures(themed: Document, original: Document): () => voi
       const id = button.closest('dialog')?.id
       if (id) for (const dialog of dialogs(id)) dialog.close()
     } else if (action) {
-      for (const dialog of dialogs(action)) if (!dialog.open) dialog.showModal()
+      const targets = dialogs(action)
+      if (targets.length) view.frameElement?.scrollIntoView({ block: 'nearest' })
+      for (const dialog of targets) if (!dialog.open) dialog.showModal()
     } else if (add && price) {
       const quantity = (cart.get(add)?.quantity ?? 0) + 1
       cart.set(add, { quantity, price: Number(price) })

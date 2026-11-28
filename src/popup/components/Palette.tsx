@@ -3,7 +3,7 @@ import { parseColor } from '../../core/luminance'
 import { accentTextFor, colorHex, generatePalette } from '../../core/palette'
 import type { ThemeTokens } from '../../core/types'
 import type { Studio } from '../useStudio'
-import { Slider } from './Controls'
+import { Slider } from '../../components/ui/Controls'
 
 const fields = [
   ['bg', 'Background'], ['surface', 'Surface / cards'], ['surfaceElevated', 'Elevated surface'],

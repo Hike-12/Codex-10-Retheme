@@ -3,7 +3,7 @@ import type { WallpaperTokens } from '../../core/types'
 import { readWallpaperUrl } from '../../core/wallpaper'
 import type { Studio } from '../useStudio'
 import { compressWallpaper } from '../wallpaperImage'
-import { Slider } from './Controls'
+import { Slider } from '../../components/ui/Controls'
 
 function percent(value: number): string {
   return `${Math.round(value * 100)}%`

@@ -14,7 +14,7 @@ export function Slider({ label, value, min, max, step, display, disabled, onChan
   return <div className="ct-slider">
     <div><label htmlFor={id}>{label}</label><output htmlFor={id}>{display}</output></div>
     <input id={id} type="range" min={min} max={max} step={step} value={value} disabled={disabled}
-      aria-valuetext={display} onChange={(event) => onChange(event.currentTarget.valueAsNumber)} />
+      aria-valuetext={display} className="ct-range" onChange={(event) => onChange(event.currentTarget.valueAsNumber)} />
   </div>
 }
 
