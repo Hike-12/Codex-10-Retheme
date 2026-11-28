@@ -116,6 +116,7 @@ export function createThemeStorage(storage: StateStorage) {
       return update((state) => {
         const hostname = rule.hostname.trim().toLowerCase()
         if (!hostname) return
+        if (!themeById(state, rule.themeId)) throw new Error('The rule references an unavailable theme.')
         state.domainRules = { ...state.domainRules, [hostname]: { ...rule, hostname } }
       })
     },

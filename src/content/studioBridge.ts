@@ -6,6 +6,7 @@ import { themeStorage } from '../platform/storage'
 const origin = window.location.origin
 let allowed = false
 let subscribed = false
+let configurationChanged = false
 
 function post(id: string | null, payload: BridgeReply): void {
   if (allowed) window.postMessage({ namespace: studioBridge, direction: 'extension', id, payload }, origin)
@@ -13,11 +14,12 @@ function post(id: string | null, payload: BridgeReply): void {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !Object.hasOwn(changes, studioOriginKey)) return
+  configurationChanged = true
   allowed = isTrustedStudioOrigin(origin, changes[studioOriginKey]?.newValue)
   if (!allowed) subscribed = false
 })
 void chrome.storage.local.get(studioOriginKey).then((settings) => {
-  allowed = isTrustedStudioOrigin(origin, settings[studioOriginKey])
+  if (!configurationChanged) allowed = isTrustedStudioOrigin(origin, settings[studioOriginKey])
 }).catch(() => {})
 
 window.addEventListener('message', (event: MessageEvent<unknown>) => {

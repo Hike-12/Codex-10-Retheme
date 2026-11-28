@@ -49,9 +49,9 @@ export function readDomainRule(input: unknown): DomainRule | null {
       !hiddenSelectors.every((selector: unknown): selector is string =>
         typeof selector === 'string' && Boolean(selector.trim()) && selector.length <= 1024)) return null
   if (updatedAt !== undefined && (typeof updatedAt !== 'number' || !Number.isSafeInteger(updatedAt) || updatedAt < 0)) return null
-  const { colors, typography, geometry, filters, wallpaper, surfaceOpacity, customCss } = normalizeTheme(overrides, themeId)
+  const { name, colors, typography, geometry, filters, wallpaper, surfaceOpacity, customCss } = normalizeTheme(overrides, themeId)
   if (overrides !== undefined && (!overrides || typeof overrides !== 'object' ||
-      !matchesShape(overrides, { colors, typography, geometry, filters, wallpaper, surfaceOpacity, customCss }))) return null
+      !matchesShape(overrides, { name, colors, typography, geometry, filters, wallpaper, surfaceOpacity, customCss }))) return null
   return { hostname, themeId, enabled, hiddenSelectors, updatedAt: updatedAt ?? 0,
     ...(overrides !== undefined && { overrides: record(overrides) }) }
 }
@@ -102,7 +102,7 @@ export function readBridgeReply(input: unknown): BridgeReply | null {
       if (typeof record(state).globalEnabled !== 'boolean') return null
       const normalized = normalizeState(state)
       if (type === 'EXTENSION_STATE_PUSH') return { type, state: normalized }
-      return typeof version === 'string' && /^\d+(?:\.\d+){1,3}$/.test(version)
+      return typeof version === 'string' && /^\d+(?:\.\d+){0,3}$/.test(version)
         ? { type, state: normalized, version } : null
     }
     case 'PENDING_SNAPSHOT': {
