@@ -64,6 +64,7 @@ function readPaint(
 
 export class ThemeEngine {
   private observer: MutationObserver | undefined
+  private scanKey: string | undefined
   private debounce: number | undefined
   private idle: number | undefined
   private nextRuleId = 1
@@ -71,14 +72,29 @@ export class ThemeEngine {
 
   constructor(
     private readonly document: Document,
-    private readonly view: Window,
+    private readonly view: Window & typeof globalThis,
     private readonly resolveUrl: (path: string) => string,
   ) {}
 
   apply(theme: ThemeTokens | null, hiddenSelectors: readonly string[] = []): void {
+    if (!theme) {
+      this.clear()
+      return
+    }
+    const scanKey = JSON.stringify([
+      theme.typography.fontFamilyId === 'site',
+      theme.geometry.borderRadius === null,
+      theme.geometry.stripShadows,
+      hiddenSelectors,
+    ])
+    const css = buildThemeCss(theme, this.resolveUrl)
+    if (scanKey === this.scanKey) {
+      writeThemeStyle(this.document, variablesId, css)
+      return
+    }
     this.clear()
-    if (!theme) return
-    writeThemeStyle(this.document, variablesId, buildThemeCss(theme, this.resolveUrl))
+    this.scanKey = scanKey
+    writeThemeStyle(this.document, variablesId, css)
     writeThemeStyle(this.document, rulesId, '')
 
     const validSelectors = hiddenSelectors.filter((selector) => {
@@ -93,7 +109,7 @@ export class ThemeEngine {
     let scanning = false
     const scan = () => {
       scanning = true
-      const walker = this.document.createTreeWalker(this.document.documentElement, NodeFilter.SHOW_ELEMENT)
+      const walker = this.document.createTreeWalker(this.document.documentElement, this.view.NodeFilter.SHOW_ELEMENT)
       const accentContext = new WeakMap<Node, boolean>()
       const activeRules = new Set<string>()
 
@@ -109,7 +125,7 @@ export class ThemeEngine {
               finished = true
               break
             }
-            if (!(element instanceof Element) || !element.isConnected) continue
+            if (!(element instanceof this.view.Element) || !element.isConnected) continue
             if (element.closest(excluded)) {
               if (element.hasAttribute(paintAttribute)) changes.push([element, undefined])
               continue
@@ -168,12 +184,12 @@ export class ThemeEngine {
       this.idle = this.view.requestIdleCallback(chunk, { timeout: 120 })
     }
 
-    this.observer = new MutationObserver((records) => {
+    this.observer = new this.view.MutationObserver((records) => {
       const managed = `#${variablesId},#${rulesId}`
       if (!records.some(({ target, type, addedNodes, removedNodes }) => {
-        if (target instanceof Element && target.closest(managed)) return false
+        if (target instanceof this.view.Element && target.closest(managed)) return false
         if (type !== 'childList') return true
-        return [...addedNodes, ...removedNodes].some((node) => !(node instanceof Element && node.matches(managed)))
+        return [...addedNodes, ...removedNodes].some((node) => !(node instanceof this.view.Element && node.matches(managed)))
       })) return
       this.view.clearTimeout(this.debounce)
       this.debounce = this.view.setTimeout(() => {
@@ -197,6 +213,7 @@ export class ThemeEngine {
     if (this.idle !== undefined) this.view.cancelIdleCallback(this.idle)
     this.observer = undefined
     this.idle = undefined
+    this.scanKey = undefined
     this.rules.clear()
     this.nextRuleId = 1
     removeThemeStyles(this.document)

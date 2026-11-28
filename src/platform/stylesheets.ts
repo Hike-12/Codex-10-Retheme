@@ -29,7 +29,7 @@ export function writeThemeStyle(document: Document, id: StyleId, css: string): v
 
   let sheet = constructedSheets.get(style)
   if (!sheet) {
-    sheet = new CSSStyleSheet()
+    sheet = new (document.defaultView?.CSSStyleSheet ?? CSSStyleSheet)()
     constructedSheets.set(style, sheet)
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
   }
