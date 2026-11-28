@@ -13,6 +13,11 @@ import { removeThemeStyles, rulesId, variablesId, withoutThemeStyles, writeTheme
 
 const batchLimit = 2500
 const scanTimeout = 12
+const foregroundBudget = 8
+const frameTimeout = 64
+const initialPaintInterval = 3
+const idleBudget = 6
+const noIdleTime = () => 0
 const media = 'img,video,canvas,picture,svg,iframe,object,embed'
 const excluded = 'head,[data-chameleon-ui]'
 const managed = `#${variablesId},#${rulesId},[data-chameleon-ui]`
@@ -20,6 +25,11 @@ const stylesheet = 'style,link[rel~="stylesheet"]'
 const protectedType = 'code,pre,kbd,samp,.cm-editor,.monaco-editor,[data-icon],[aria-hidden="true"],svg text'
 const headings = 'h1,h2,h3,h4,h5,h6,[role="heading"]'
 const sides = ['top', 'right', 'bottom', 'left'] as const
+
+function clearPaintMarkers(element: Element): void {
+  if (element.hasAttribute(paintAttribute)) element.removeAttribute(paintAttribute)
+  for (const child of element.querySelectorAll(`[${paintAttribute}]`)) child.removeAttribute(paintAttribute)
+}
 
 function hasText(element: Element): boolean {
   if (element.matches('input,textarea,select')) return true
@@ -60,7 +70,7 @@ function readPaint(
         ? 'accent-text'
         : classifyColor(color, 'text')
     }
-    if (!appliesToGlyph(element, computed, view) && (!element.childElementCount || !element.querySelector(protectedType))) {
+    if ((!element.childElementCount || !element.querySelector(protectedType)) && !appliesToGlyph(element, computed, view)) {
       paint.font = element.closest(headings) ? 'heading' : 'body'
       const size = Number.parseFloat(computed.fontSize)
       if (Number.isFinite(size)) paint.fontSize = size
@@ -84,7 +94,7 @@ export class ThemeEngine {
   private scanKey: string | undefined
   private debounce: number | undefined
   private cacheWrite: number | undefined
-  private idle: number | undefined
+  private cancelScan: (() => void) | undefined
   private nextRuleId = 1
   private readonly rules = new Map<string, { id: number; css: string }>()
   private customSource = ''
@@ -142,6 +152,7 @@ export class ThemeEngine {
         return false
       }
     })
+    const skipMedia = !validSelectors.length
     const wanted = new Map<Element, boolean>()
     const contexts = new WeakMap<Element, number>()
     const textOwners = new WeakMap<Element, boolean>()
@@ -162,6 +173,10 @@ export class ThemeEngine {
 
     function enqueue(element: Element, subtree: boolean): void {
       if (!element.isConnected || element.closest(excluded)) return
+      if (skipMedia && element.closest(media)) {
+        clearPaintMarkers(element)
+        return
+      }
       if (element === root) {
         wholePage = true
         return
@@ -215,8 +230,13 @@ export class ThemeEngine {
           if (!subtree) continue
           const walker = document.createTreeWalker(element, view.NodeFilter.SHOW_ELEMENT, {
             acceptNode(node) {
-              return node instanceof view.Element && node.matches(excluded)
-                ? view.NodeFilter.FILTER_REJECT : view.NodeFilter.FILTER_ACCEPT
+              if (!(node instanceof view.Element) || node.matches(excluded)) return view.NodeFilter.FILTER_REJECT
+              if (skipMedia && node.matches(media)) {
+                if (!first) clearPaintMarkers(node)
+                if (total) scanned += node.getElementsByTagName('*').length + 1
+                return view.NodeFilter.FILTER_REJECT
+              }
+              return view.NodeFilter.FILTER_ACCEPT
             },
           })
           for (let child = walker.nextNode(); child; child = walker.nextNode()) {
@@ -227,16 +247,17 @@ export class ThemeEngine {
 
       const work = nodes()
       let position: ReturnType<typeof work.next> | undefined
-      const chunk = (deadline: IdleDeadline) => {
-        const changes: Array<[Element, number | undefined]> = []
-        let addedRule = false
+      const changes: Array<[Element, number | undefined]> = []
+      let addedRule = false
+      let batches = 0
+      const chunk = (timeRemaining: () => number, budget: number) => {
         let finished = false
         let computedSheet = false
         let minimumEnd: number | undefined
         const hasTime = () => {
           const now = this.view.performance.now()
-          minimumEnd ??= now + 6
-          return now < minimumEnd || deadline.timeRemaining() > 1
+          minimumEnd ??= now + budget
+          return now < minimumEnd || timeRemaining() > 1
         }
 
         const updateElement = (element: Element, subtree: boolean, key: number | undefined, nativePaint: PaintRule, context: number, cached: boolean) => {
@@ -291,10 +312,11 @@ export class ThemeEngine {
             const text = hasText(element)
             const parent = element.parentElement
             const parentContext = parent ? contexts.get(parent) ?? 0 : 0
-            const key = keyFor?.(element, parentContext, text)
+            const inMedia = Boolean(element.closest(media))
+            const key = inMedia ? undefined : keyFor?.(element, parentContext, text)
             const cacheable = key !== undefined && !element.matches('input,textarea,select,:focus')
             const cached = cacheable && (useCachedPage || !contexts.has(element)) ? samples.get(key) : undefined
-            if (!cached && !computedSheet) {
+            if (!cached && !computedSheet && !inMedia) {
               needsNative = true
               break
             }
@@ -302,7 +324,7 @@ export class ThemeEngine {
             if (cached) {
               updateElement(element, subtree, key, cached.paint, cached.context, true)
             } else {
-              const computed = element.closest(media) ? undefined : this.view.getComputedStyle(element)
+              const computed = inMedia ? undefined : this.view.getComputedStyle(element)
               const inheritedAccent = Boolean(parentContext & 1)
               const paint = computed ? readPaint(element, computed, this.view, inheritedAccent,
                 text || element.matches('a,button,[role="button"]'), readColor) : {}
@@ -325,10 +347,6 @@ export class ThemeEngine {
           process()
         })
 
-        for (const [element, id] of changes) {
-          if (id === undefined) element.removeAttribute(paintAttribute)
-          else element.setAttribute(paintAttribute, String(id))
-        }
         if (finished && activeRules) {
           for (const key of this.rules.keys()) {
             if (activeRules.has(key)) continue
@@ -336,31 +354,44 @@ export class ThemeEngine {
             addedRule = true
           }
         }
-        if (addedRule) {
-          this.paintRules = Array.from(this.rules.values(), (rule) => rule.css).join('\n')
-          this.writeRules()
+        // Paint the first results immediately, then group writes to avoid repeated layout.
+        const publish = finished || !first || batches % initialPaintInterval === 0
+        batches++
+        if (publish) {
+          for (const [element, id] of changes) {
+            if (id === undefined) element.removeAttribute(paintAttribute)
+            else if (element.isConnected && (!skipMedia || !element.closest(media))) {
+              element.setAttribute(paintAttribute, String(id))
+            }
+          }
+          changes.length = 0
+          if (addedRule) {
+            this.paintRules = Array.from(this.rules.values(), (rule) => rule.css).join('\n')
+            this.writeRules()
+            addedRule = false
+          }
         }
         if (!finished) {
           if (total) this.reportProgress(themeScanPercent(scanned, total))
-          this.idle = this.view.requestIdleCallback(chunk, { timeout: scanTimeout })
+          this.queueScan(chunk, first, publish)
           return
         }
-        this.idle = undefined
+        this.cancelScan = undefined
         if (total) this.reportProgress(null)
         this.markReady()
         if (first && samplesChanged) persist()
         else if (samplesChanged) this.cacheWrite ??= this.view.setTimeout(persist, 1200)
         schedule()
       }
-      this.idle = this.view.requestIdleCallback(chunk, { timeout: scanTimeout })
+      this.queueScan(chunk, first)
     }
 
     const schedule = () => {
-      if (this.idle !== undefined || (!initial && !wholePage && !wanted.size)) return
-      this.idle = this.view.requestIdleCallback(() => {
-        this.idle = undefined
+      if (this.cancelScan || (!initial && !wholePage && !wanted.size)) return
+      this.queueScan(() => {
+        this.cancelScan = undefined
         flush()
-      }, { timeout: scanTimeout })
+      })
     }
     const rescan = () => {
       wholePage = true
@@ -417,6 +448,35 @@ export class ThemeEngine {
     flush()
   }
 
+  private queueScan(work: (timeRemaining: () => number, budget: number) => void, first = false, afterPaint = false): void {
+    if (first && this.document.visibilityState === 'visible') {
+      if (!afterPaint) {
+        const timer = this.view.setTimeout(() => work(noIdleTime, foregroundBudget), 0)
+        this.cancelScan = () => this.view.clearTimeout(timer)
+        return
+      }
+      let paintTask: number | undefined
+      const run = () => {
+        cancel()
+        work(noIdleTime, this.document.visibilityState === 'visible' ? foregroundBudget : idleBudget)
+      }
+      // Leave a rendering opportunity between initial batches, even with a busy page.
+      const frame = this.view.requestAnimationFrame(() => { paintTask = this.view.setTimeout(run, 0) })
+      const fallback = this.view.setTimeout(run, frameTimeout)
+      const cancel = () => {
+        this.view.cancelAnimationFrame(frame)
+        this.view.clearTimeout(fallback)
+        this.view.clearTimeout(paintTask)
+      }
+      this.cancelScan = cancel
+    } else {
+      const idle = this.view.requestIdleCallback((deadline) => work(() => deadline.timeRemaining(), idleBudget), {
+        timeout: scanTimeout,
+      })
+      this.cancelScan = () => this.view.cancelIdleCallback(idle)
+    }
+  }
+
   private reportProgress(percent: number | null): void {
     if (this.progress === percent) return
     this.progress = percent
@@ -445,9 +505,9 @@ export class ThemeEngine {
     this.listeners?.abort()
     this.view.clearTimeout(this.debounce)
     this.view.clearTimeout(this.cacheWrite)
-    if (this.idle !== undefined) this.view.cancelIdleCallback(this.idle)
+    this.cancelScan?.()
     this.observer = undefined
-    this.idle = undefined
+    this.cancelScan = undefined
     this.cacheWrite = undefined
     this.scanKey = undefined
     this.rules.clear()

@@ -7,6 +7,7 @@ import { rulesId, variablesId } from './stylesheets'
 export const cachedElementLimit = 6000
 export const cachedRuleLimit = 512
 const cacheLifetime = 12 * 60 * 60 * 1000
+const cacheVersion = 2
 const cacheSlots = 8
 const wordSize = 0x100000000
 const maxPaintKey = 0xFFFFFFFFFFFFF
@@ -93,7 +94,7 @@ function boundedInteger(value: unknown, max: number): value is number {
 
 export function readPaintCache(input: unknown, scope: number, now = Date.now()): PaintCacheEntry | undefined {
   const { version, page, expires, profile, nodes, rules } = record(input)
-  if (version !== 1 || page !== scope || typeof expires !== 'number' || !Number.isFinite(expires) || expires <= now || expires > now + cacheLifetime ||
+  if (version !== cacheVersion || page !== scope || typeof expires !== 'number' || !Number.isFinite(expires) || expires <= now || expires > now + cacheLifetime ||
       !boundedInteger(profile, maxPaintKey) || !Array.isArray(nodes) || nodes.length > cachedElementLimit ||
       !Array.isArray(rules) || rules.length > cachedRuleLimit) return
   const validRules: PaintRule[] = []
@@ -125,7 +126,7 @@ export function createExtensionPaintCache(storage: chrome.storage.StorageArea, l
     },
     async save(entry: PaintCacheEntry): Promise<void> {
       if (paintCacheScope(location) !== scope) return
-      await storage.set({ [key]: { ...entry, version: 1, page: scope, expires: Date.now() + cacheLifetime } })
+      await storage.set({ [key]: { ...entry, version: cacheVersion, page: scope, expires: Date.now() + cacheLifetime } })
     },
   }
 }
