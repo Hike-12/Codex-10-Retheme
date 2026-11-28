@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { pageTarget } from '../core/pageTarget'
+import type { PageTarget } from '../core/pageTarget'
 import { buildFontFaceCss } from '../core/fontRegistry'
 import { readPageReply } from '../core/messages'
 import type { PageRequest } from '../core/messages'
@@ -23,13 +25,14 @@ async function saveAction(action: StudioAction): Promise<void> {
 }
 
 function ExtensionStudio() {
-  const [tab, setTab] = useState<{ hostname: string; id?: number }>({ hostname: '' })
+  const [target, setTarget] = useState<PageTarget & { id?: number }>({ kind: 'unavailable' })
+  const hostname = target.kind === 'site' ? target.hostname : ''
+  const tabId = target.kind === 'site' ? target.id : undefined
   const [shortcut, setShortcut] = useState('Alt+T')
   useEffect(() => {
     void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-      if (!tab?.url || tab.id === undefined) return
-      const url = new URL(tab.url)
-      if (url.protocol === 'http:' || url.protocol === 'https:') setTab({ id: tab.id, hostname: url.hostname })
+      const target = pageTarget(tab?.pendingUrl ?? tab?.url)
+      setTarget(tab?.id === undefined ? target : { ...target, id: tab.id })
     }).catch(() => {})
     void chrome.commands.getAll().then((commands) => {
       setShortcut(commands.find(({ name }) => name === 'toggle-theme')?.shortcut || 'Unassigned')
@@ -38,15 +41,16 @@ function ExtensionStudio() {
   const adapter = useMemo(() => ({
     act: saveAction,
     preview: (theme: ThemeTokens) =>
-      sendPage(tab.id, { type: 'APPLY_THEME', theme }),
+      sendPage(tabId, { type: 'APPLY_THEME', theme }),
     pick: async () => {
-      await sendPage(tab.id, { type: 'START_ELEMENT_PICKER' })
+      await sendPage(tabId, { type: 'START_ELEMENT_PICKER' })
       window.close()
     },
-  }), [tab.id])
-  const studio = useStudio(tab.hostname, adapter)
+  }), [tabId])
+  const studio = useStudio(hostname, adapter)
 
-  return <div className="ct-popup-root"><PopupApp studio={studio} hostname={tab.hostname}
+  return <div className="ct-popup-root"><PopupApp studio={studio} hostname={hostname}
+    targetMessage={target.kind === 'system' ? 'Browser system pages cannot be themed' : undefined}
     pick={adapter.pick} shortcut={shortcut} /></div>
 }
 

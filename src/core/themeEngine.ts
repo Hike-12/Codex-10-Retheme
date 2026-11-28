@@ -7,6 +7,7 @@ export const paintAttribute = 'data-chameleon-paint'
 
 export interface PaintRule {
   background?: ColorRole
+  backgroundAlpha?: number
   text?: ColorRole | 'accent-text'
   borders?: string
   font?: 'body' | 'heading'
@@ -94,7 +95,12 @@ export function buildPaintRule(id: number, paint: PaintRule): string {
   function add(property: string, value: string) {
     declarations.push(`${property}:${value}!important;`)
   }
-  if (paint.background) add('background-color', paint.background === 'bg' ? 'var(--ct-page-paint)' : `var(--ct-${paint.background})`)
+  if (paint.background) {
+    const color = paint.background === 'bg' ? 'var(--ct-page-paint)' : `var(--ct-${paint.background})`
+    const value = paint.backgroundAlpha === undefined ? color :
+      `color-mix(in srgb,${color} ${paint.backgroundAlpha * 100}%,transparent)`
+    add('background-color', value)
+  }
   if (paint.text) add('color', `var(--ct-${paint.text})`)
   for (const side of paint.borders?.split(' ') ?? []) add(`border-${side}-color`, 'var(--ct-border)')
   if (paint.font) add('font-family', paint.font === 'heading' ? 'var(--ct-heading-font)' : 'var(--ct-font)')
@@ -106,7 +112,7 @@ export function buildPaintRule(id: number, paint: PaintRule): string {
   if (paint.radius) add('border-radius', 'var(--ct-radius)')
   if (paint.shadow) add('box-shadow', 'none')
   if (paint.hidden) add('display', 'none')
-  // Include ID specificity without requiring a site-owned identifier.
+  // Match the paint marker while reserving priority over compound site ID selectors.
   const selector = `[${paintAttribute}="${id}"]`
-  return `:is(#chameleon-theme-rules,${selector})${selector}{${declarations.join('')}}`
+  return `:is(#chameleon-theme-rules#chameleon-theme-rules#chameleon-theme-rules,${selector})${selector}{${declarations.join('')}}`
 }

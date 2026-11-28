@@ -31,10 +31,14 @@ export function parseColor(input: string): Color | null {
 
   const match = /^rgba?\(([^()]+)\)$/.exec(value)?.[1]
   if (!match) return null
-  const parts = match.includes(',') ? match.split(',').map((part) => part.trim()) :
-    match.replace(/\s*\/\s*/g, ' ').trim().split(/\s+/)
-  const [red, green, blue, alpha = '1'] = parts
-  if (!red || !green || !blue || parts.length > 4) return null
+  const [channels, opacity, ...extra] = match.split('/')
+  if (!channels || extra.length || (opacity !== undefined && !opacity.trim())) return null
+  const legacy = channels.includes(',')
+  const parts = legacy ? channels.split(',').map((part) => part.trim()) : channels.trim().split(/\s+/)
+  if (legacy && opacity !== undefined) return null
+  if (parts.length !== 3 && !(legacy && parts.length === 4)) return null
+  const [red, green, blue, alpha = opacity?.trim() ?? '1'] = parts
+  if (!red || !green || !blue) return null
   const r = parseChannel(red, 255)
   const g = parseChannel(green, 255)
   const b = parseChannel(blue, 255)

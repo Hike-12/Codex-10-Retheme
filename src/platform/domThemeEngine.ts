@@ -1,4 +1,7 @@
-import { classifyColor, parseColor } from '../core/luminance'
+import { preservesSiteFont } from '../core/fontRegistry'
+import { classifyColor } from '../core/luminance'
+import type { Color } from '../core/luminance'
+import { computedColorReader } from './computedColor'
 import { buildPaintRule, buildThemeCss, paintAttribute } from '../core/themeEngine'
 import type { PaintRule } from '../core/themeEngine'
 import type { ThemeTokens } from '../core/types'
@@ -8,8 +11,7 @@ import { removeThemeStyles, rulesId, variablesId, withoutThemeStyles, writeTheme
 const batchLimit = 2500
 const media = 'img,video,canvas,picture,svg,iframe,object,embed'
 const excluded = 'head,[data-chameleon-ui]'
-const protectedType = 'code,pre,kbd,samp,[data-icon],[aria-hidden="true"]'
-const iconFont = /material (?:icons|symbols)|font\s*awesome|codicon|glyphicons|icomoon/i
+const protectedType = 'code,pre,kbd,samp,.cm-editor,.monaco-editor,[data-icon],[aria-hidden="true"],svg text'
 const headings = 'h1,h2,h3,h4,h5,h6,[role="heading"]'
 const sides = ['top', 'right', 'bottom', 'left'] as const
 
@@ -19,10 +21,10 @@ function hasText(element: Element): boolean {
 }
 
 function appliesToGlyph(element: Element, computed: CSSStyleDeclaration, view: Window): boolean {
-  if (element.closest(protectedType) || iconFont.test(computed.fontFamily)) return true
+  if (element.closest(protectedType) || preservesSiteFont(computed.fontFamily)) return true
   return [':before', ':after'].some((pseudo) => {
     const style = view.getComputedStyle(element, pseudo)
-    return style.content !== 'none' && style.content !== 'normal' && iconFont.test(style.fontFamily)
+    return style.content !== 'none' && style.content !== 'normal' && preservesSiteFont(style.fontFamily)
   })
 }
 
@@ -32,11 +34,14 @@ function readPaint(
   view: Window,
   theme: ThemeTokens,
   onAccent: boolean,
+  parseColor: (value: string) => Color | null,
 ): PaintRule {
   const paint: PaintRule = {}
   const background = parseColor(computed.backgroundColor)
-  if (background && background.a > 0 && computed.backgroundImage === 'none') {
+  if (background && background.a > 0 && computed.backgroundImage === 'none' &&
+      (background.a === 1 || computed.backdropFilter === 'none')) {
     paint.background = classifyColor(background, 'background')
+    if (background.a < 1) paint.backgroundAlpha = Math.round(background.a * 1000) / 1000
   }
   // Theme direct text owners. Their children keep independent paint when scanned.
   if (hasText(element) || element.matches('a,button,[role="button"]')) {
@@ -65,6 +70,7 @@ function readPaint(
 
 export class ThemeEngine {
   private observer: MutationObserver | undefined
+  private listeners: AbortController | undefined
   private scanKey: string | undefined
   private debounce: number | undefined
   private idle: number | undefined
@@ -118,6 +124,7 @@ export class ThemeEngine {
       const walker = this.document.createTreeWalker(this.document.documentElement, this.view.NodeFilter.SHOW_ELEMENT)
       const accentContext = new WeakMap<Node, boolean>()
       const activeRules = new Set<string>()
+      const readColor = computedColorReader(this.document)
 
       const chunk = (deadline: IdleDeadline) => {
         this.idle = undefined
@@ -139,7 +146,7 @@ export class ThemeEngine {
             // Capture the site styles with the managed sheets temporarily disabled.
 
             const inheritedAccent = element.parentNode ? accentContext.get(element.parentNode) === true : false
-            const paint = element.closest(media) ? {} : readPaint(element, this.view.getComputedStyle(element), this.view, theme, inheritedAccent)
+            const paint = element.closest(media) ? {} : readPaint(element, this.view.getComputedStyle(element), this.view, theme, inheritedAccent, readColor)
             accentContext.set(element, paint.background ? paint.background === 'accent' : inheritedAccent)
             if (validSelectors.some((selector) => element.matches(selector))) paint.hidden = true
             if (!Object.keys(paint).length) {
@@ -190,25 +197,39 @@ export class ThemeEngine {
       this.idle = this.view.requestIdleCallback(chunk, { timeout: 120 })
     }
 
-    this.observer = new this.view.MutationObserver((records) => {
-      const managed = `#${variablesId},#${rulesId}`
-      if (!records.some(({ target, type, addedNodes, removedNodes }) => {
-        if (target instanceof this.view.Element && target.closest(managed)) return false
-        if (type !== 'childList') return true
-        return [...addedNodes, ...removedNodes].some((node) => !(node instanceof this.view.Element && node.matches(managed)))
-      })) return
+    const schedule = (delay: number) => {
       this.view.clearTimeout(this.debounce)
       this.debounce = this.view.setTimeout(() => {
         if (scanning || this.idle !== undefined) restart = true
         else scan()
-      }, 120)
+      }, delay)
+    }
+    const managed = `#${variablesId},#${rulesId},[data-chameleon-ui]`
+    this.observer = new this.view.MutationObserver((records) => {
+      if (records.some(({ target, type, attributeName, addedNodes, removedNodes }) => {
+        if (attributeName === paintAttribute) return false
+        const element = target instanceof this.view.Element ? target : target.parentElement
+        if (element?.closest(managed) && attributeName !== 'data-chameleon-ui') return false
+        if (type !== 'childList') return true
+        return [...addedNodes, ...removedNodes].some((node) =>
+          !(node instanceof this.view.Element && node.matches(managed)))
+      })) schedule(120)
     })
+    this.listeners = new this.view.AbortController()
+    const options = { signal: this.listeners.signal }
+    if ('navigation' in this.view && this.view.navigation instanceof this.view.EventTarget) {
+      this.view.navigation.addEventListener('currententrychange', () => schedule(0), options)
+    }
+    this.view.addEventListener('popstate', () => schedule(0), options)
+    this.view.addEventListener('resize', () => schedule(120), options)
+    this.document.addEventListener('load', ({ target }) => {
+      if (target instanceof this.view.HTMLLinkElement && target.relList.contains('stylesheet')) schedule(0)
+    }, { ...options, capture: true })
     this.observer.observe(this.document.documentElement, {
       childList: true,
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['class', 'style', 'id', 'hidden', 'data-icon', 'aria-hidden'],
     })
     scan()
   }
@@ -226,6 +247,7 @@ export class ThemeEngine {
 
   clear(): void {
     this.observer?.disconnect()
+    this.listeners?.abort()
     this.view.clearTimeout(this.debounce)
     if (this.idle !== undefined) this.view.cancelIdleCallback(this.idle)
     this.observer = undefined

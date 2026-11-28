@@ -14,11 +14,12 @@ import './studio.css'
 const tabs = ['Palette', 'Typography', 'Geometry', 'Backdrop', 'Site Rules'] as const
 type Tab = typeof tabs[number]
 
-export function PopupApp({ studio, hostname, pick, shortcut = 'Alt+T' }: {
+export function PopupApp({ studio, hostname, pick, targetMessage, shortcut = 'Alt+T' }: {
   studio: Studio
   hostname: string
   pick?: (() => void | Promise<void>) | undefined
   shortcut?: string
+  targetMessage?: string | undefined
 }) {
   const [tab, setTab] = useState<Tab>('Palette')
   const [share, setShare] = useState(false)
@@ -33,7 +34,7 @@ export function PopupApp({ studio, hostname, pick, shortcut = 'Alt+T' }: {
         <button type="button" className="ct-button" onClick={() => setShare(true)}>Share / Import</button>
       </div>
       <div className="ct-section-title ct-site">
-        <strong title={hostname}>{hostname || 'No active website'}</strong><kbd>{shortcut}</kbd>
+        <strong title={hostname}>{hostname || targetMessage || 'No active website'}</strong><kbd>{shortcut}</kbd>
       </div>
       <div className="ct-switches">
         <Switch label={siteEnabled ? 'Active on this site' : 'Site untouched'} checked={siteEnabled && Boolean(hostname)}

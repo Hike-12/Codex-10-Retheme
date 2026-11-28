@@ -8,6 +8,12 @@ export const fontFaces = [
   { id: 'jetbrains-mono', family: 'JetBrains Mono', weights: [400, 600] },
 ] as const
 
+const protectedFont = /(?:^|[\s,"'])(?:material[ -](?:icons|symbols)|font[ -]*awesome|codicon|octicons?|glyphicons|icomoon|lucide|monospace|ui-monospace)(?=[\s,"'-]|$)/i
+
+export function preservesSiteFont(family: string): boolean {
+  return protectedFont.test(family)
+}
+
 export function fontPath(id: string, weight: number): string {
   return `fonts/${id}-latin-${weight}-normal.woff2`
 }
