@@ -2,29 +2,42 @@
 @source "./";
 
 :root {
-  --studio-bg: #111213;
-  --studio-panel: #181a1b;
-  --studio-raised: #1e2021;
-  --studio-line: #36393a;
-  --studio-ink: #f1f2ed;
-  --studio-muted: #a6aba6;
-  --studio-accent: #c6ef9b;
-  --studio-border-strong: #717772;
-  --studio-accent-ink: #172011;
-  --studio-accent-hover: #d6f6bd;
-  --studio-accent-surface: #263128;
-  --studio-accent-border: #9cbd7f;
-  --studio-danger: #ffb8ad;
+  --studio-bg: #151719;
+  --studio-panel: #1c1f23;
+  --studio-raised: #25292e;
+  --studio-line: #30343a;
+  --studio-ink: #eef0f1;
+  --studio-muted: #a4aab2;
+  --studio-accent: #aec1f8;
+  --studio-border-strong: #595f69;
+  --studio-accent-ink: #171d2b;
+  --studio-accent-hover: #c3d0fa;
+  --studio-accent-surface: #293344;
+  --studio-accent-border: #829aca;
+  --studio-danger: #ffc1b6;
+  --studio-success: #9dc5a8;
+  --studio-scroll-track: #191b1e;
+  --studio-scroll-thumb: #535d6b;
+  --studio-scroll-hover: #768498;
   --studio-radius: 6px;
   --studio-space: 8px;
   --studio-inset: 12px;
-  --studio-sans: "Chameleon Space Grotesk", system-ui, sans-serif;
+  --studio-sans: "Chameleon Plus Jakarta Sans", system-ui, sans-serif;
+  --studio-display: "Chameleon Bricolage Grotesque", var(--studio-sans);
   --studio-mono: "Chameleon JetBrains Mono", monospace;
+}
+
+html, .ct-body, .ct-modal, .ct-field {
+  scrollbar-width: thin;
+  scrollbar-color: var(--studio-scroll-thumb) var(--studio-scroll-track);
+}
+.ct-body:hover, .ct-modal:hover, .ct-field:hover {
+  scrollbar-color: var(--studio-scroll-hover) var(--studio-scroll-track);
 }
 
 @layer base {
   [data-chameleon-ui] {
-    font-family: system-ui, sans-serif;
+    font-family: var(--studio-sans);
     color-scheme: dark;
   }
 }
@@ -57,17 +70,27 @@
 .ct-range:not(:disabled):active { accent-color: var(--studio-accent-border); }
 .ct-switch:not(:has(:disabled)):hover input { border-color: var(--studio-accent-border); }
 .ct-switch:has(:disabled) { cursor: not-allowed; }
-.ct-button:not(:disabled):hover, .ct-preset:not(:disabled):hover, .ct-font:hover, .ct-tabs button:hover {
+.ct-button:not(:disabled):hover {
   background: var(--studio-raised);
   border-color: var(--studio-accent-border);
 }
-.ct-button:not(:disabled):active, .ct-preset:not(:disabled):active, .ct-tabs button:active {
+.ct-button:not(:disabled):active {
   background: var(--studio-accent-surface);
 }
 .ct-button.ct-primary { background: var(--studio-accent); color: var(--studio-accent-ink); border-color: var(--studio-accent); }
 .ct-button.ct-primary:not(:disabled):hover { background: var(--studio-accent-hover); }
 .ct-button.ct-primary:not(:disabled):active { background: var(--studio-accent-border); }
 .ct-button.ct-danger { color: var(--studio-danger); }
+.ct-button.ct-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--studio-muted);
+}
+.ct-button.ct-quiet:not(:disabled):hover {
+  background: var(--studio-raised);
+  border-color: transparent;
+  color: var(--studio-ink);
+}
 .ct-field:hover:not(:disabled) { border-color: var(--studio-accent-border); }
 :is(.ct-studio, .ct-modal, .play-main, .play-header) :focus-visible {
   outline: 2px solid var(--studio-accent);

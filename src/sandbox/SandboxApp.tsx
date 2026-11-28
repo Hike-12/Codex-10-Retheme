@@ -161,33 +161,27 @@ export function SandboxApp() {
   return <main className="play-shell" data-chameleon-ui>
     <header className="play-header">
       <div className="play-top">
-        <div className="play-brand"><Icon name="studio" size={20} /><span>Chameleon Theme</span></div>
+        <div className="play-brand"><Icon name="studio" size={20} /><h1>Chameleon Theme</h1></div>
         <div className="play-connection">
+          <a className="ct-button ct-quiet play-theme-link" href="#theme-studio">Edit theme</a>
           {connection.kind === 'connected' && <div className="play-sync-badge" role="status"
             title={`Extension version ${connection.version}`}>
             <i aria-hidden="true" />Extension Connected · Live Sync
           </div>}
-          {connection.kind !== 'connected' && <button className="ct-button ct-primary" type="button" onClick={() => setInstall(true)}>
-            {connection.kind === 'local' ? 'Extension Not Detected · Install Guide' : 'Get Extension (Brave & Chrome)'}
+          {connection.kind !== 'connected' && <button className="ct-button ct-quiet" type="button" onClick={() => setInstall(true)}>
+            <Icon name="download" />Install Guide
           </button>}
           {connection.kind === 'connected' && connection.notice && <span className="ct-meta" role="status">{connection.notice}</span>}
         </div>
       </div>
-      <div className="play-intro">
-        <h1>Website theme playground</h1>
-        <p>Try a theme on a demo or preview a public website.</p>
-      </div>
     </header>
-    <aside className="play-studio">
-      <PopupApp studio={studio} hostname={hostname} pick={pick} />
-    </aside>
     <section className="play-main" aria-label="Live playground">
       <div className="play-sources">
         <form className="play-url" onSubmit={(event) => { event.preventDefault(); void loadWebsite() }}>
           <label className="sr-only" htmlFor="play-url">Website URL</label>
           <input id="play-url" className="ct-field" type="text" inputMode="url" maxLength={4096}
             required value={address} onChange={(event) => setAddress(event.currentTarget.value)}
-            placeholder="Paste any website URL, e.g. https://news.ycombinator.com" />
+            placeholder="https://example.com" />
           <button className="ct-button ct-primary" type="submit">Fetch &amp; Customize</button>
         </form>
         <nav className="play-sites" aria-label="Preview websites">
@@ -209,5 +203,8 @@ export function SandboxApp() {
       </div>
       {install && <InstallGuide close={() => setInstall(false)} />}
     </section>
+    <aside className="play-studio" id="theme-studio" tabIndex={-1}>
+      <PopupApp studio={studio} hostname={hostname} pick={pick} embedded />
+    </aside>
   </main>
 }

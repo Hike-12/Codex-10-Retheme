@@ -3,8 +3,9 @@ import { fontFaces, fontStack } from '../../core/fontRegistry'
 import type { ThemeTokens } from '../../core/types'
 import type { Studio } from '../useStudio'
 
-export function ThemeShelf({ studio, hostname }: { studio: Studio; hostname: string }) {
+export function ThemeShelf({ studio, hostname, initiallyOpen }: { studio: Studio; hostname: string; initiallyOpen: boolean }) {
   const { state, theme, act } = studio
+  const [open, setOpen] = useState(initiallyOpen)
   const [editing, setEditing] = useState<'save' | 'rename' | false>(false)
   const [name, setName] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -19,10 +20,8 @@ export function ThemeShelf({ studio, hostname }: { studio: Studio; hostname: str
     }
   }
 
-  return <section aria-label="Your Set Themes" className="ct-library">
-    <div className="ct-section-title">
-      <h2>Your Set Themes</h2><span className="ct-meta">{themes.length} presets</span>
-    </div>
+  return <details className="ct-library" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>Themes</summary>
     <div className="ct-shelf">
       {themes.map((item) => {
         const id = item.typography.fontFamilyId
@@ -39,20 +38,22 @@ export function ThemeShelf({ studio, hostname }: { studio: Studio; hostname: str
             {[item.colors.bg, item.colors.surface, item.colors.text, item.colors.accent].map((color, index) =>
               <i key={index} style={{ backgroundColor: color }} />)}
           </span>
-          <strong>{item.name}</strong>
-          <span className="ct-font-badge" style={{ fontFamily: fontStack(id) }}>{font}</span>
+          <span className="ct-preset-label">
+            <strong>{item.name}</strong>
+            <span className="ct-font-badge" style={{ fontFamily: fontStack(id) }}>{font}</span>
+          </span>
         </button>
       })}
     </div>
-    <div className="ct-action-row">
-      <button type="button" className="ct-button" onClick={() => {
+    <div className="ct-action-row ct-library-actions">
+      <button type="button" className="ct-button ct-quiet" onClick={() => {
         setConfirmDelete(false)
         setName(`${theme.name} copy`.slice(0, 80))
         setEditing('save')
-      }}>Save Current as New Theme</button>
-      <button type="button" className="ct-button" onClick={() => void save(current ?? theme, `${theme.name} copy`.slice(0, 80))}>Duplicate</button>
+      }}>Save as preset</button>
+      <button type="button" className="ct-button ct-quiet" onClick={() => void save(current ?? theme, `${theme.name} copy`.slice(0, 80))}>Duplicate</button>
       {current && !current.isBuiltIn && <>
-        <button type="button" className="ct-button" onClick={() => {
+        <button type="button" className="ct-button ct-quiet" onClick={() => {
           setConfirmDelete(false)
           setName(current.name)
           setEditing('rename')
@@ -82,5 +83,5 @@ export function ThemeShelf({ studio, hostname }: { studio: Studio; hostname: str
       }}>Confirm delete</button>
       <button className="ct-button" type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
     </div>}
-  </section>
+  </details>
 }

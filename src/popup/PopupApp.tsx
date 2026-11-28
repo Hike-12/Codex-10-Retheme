@@ -15,7 +15,7 @@ import './studio.css'
 const tabs = ['Palette', 'Typography', 'Geometry', 'Backdrop', 'Site Rules'] as const
 type Tab = typeof tabs[number]
 
-export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, targetMessage, connectionMessage, shortcut = 'Alt+T' }: {
+export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, targetMessage, connectionMessage, shortcut = 'Alt+T', embedded = false }: {
   studio: Studio
   hostname: string
   pick?: (() => void | Promise<void>) | undefined
@@ -24,6 +24,7 @@ export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, 
   shortcut?: string
   targetMessage?: string | undefined
   connectionMessage?: string | undefined
+  embedded?: boolean
 }) {
   const [tab, setTab] = useState<Tab>('Palette')
   const [share, setShare] = useState(false)
@@ -32,12 +33,13 @@ export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, 
   const id = useId()
   const { state, rule, theme, edit, act, error } = studio
   const siteEnabled = rule?.enabled ?? true
+  const Heading = embedded ? 'h2' : 'h1'
 
   return <section data-chameleon-ui className="ct-studio" aria-label="Theme Studio">
     <header className="ct-header">
       <div className="ct-section-title">
-        <div className="ct-brand"><span className="ct-mark"><Icon name="studio" size={20} /></span><h1>Theme Studio</h1></div>
-        <button type="button" className="ct-button" onClick={() => setShare(true)}>Share / Import</button>
+        <div className="ct-brand">{!embedded && <span className="ct-mark"><Icon name="studio" size={20} /></span>}<Heading>Theme Studio</Heading></div>
+        <button type="button" className="ct-button ct-quiet" onClick={() => setShare(true)}>Share / Import</button>
       </div>
       <div className="ct-section-title ct-site">
         <strong title={hostname || targetMessage}>{hostname || targetMessage || 'No active website'}</strong><kbd>{shortcut}</kbd>
@@ -56,14 +58,14 @@ export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, 
             setCaptureError(failure instanceof Error ? failure.message : 'Could not open Full Studio.')
           }).finally(() => setOpening(false))
         }}>{opening ? 'Capturing tab…' : 'Open in Full Studio'}</button>}
-        {configureStudio && <button type="button" className="ct-button" onClick={configureStudio}>Studio settings</button>}
+        {configureStudio && <button type="button" className="ct-button ct-quiet" onClick={configureStudio}>Studio settings</button>}
       </div>}
       {captureError && <p role="alert" className="ct-error">{captureError}</p>}
       {connectionMessage && <p role="status" className="ct-meta">{connectionMessage}</p>}
       {error && <p role="status" className="ct-error">{error}</p>}
     </header>
     <div className="ct-body">
-      <ThemeShelf studio={studio} hostname={hostname} />
+      <ThemeShelf studio={studio} hostname={hostname} initiallyOpen={embedded} />
       <div className="ct-tabs" role="tablist" aria-label="Theme settings" onKeyDown={(event) => {
         const index = tabs.indexOf(tab)
         const next = event.key === 'ArrowRight' ? tabs[(index + 1) % tabs.length] :
