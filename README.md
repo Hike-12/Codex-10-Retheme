@@ -1,18 +1,16 @@
 # Chameleon Theme
 
-Chameleon Theme is a Manifest V3 extension for Brave and Chrome. Apply a palette and type system to websites you use, or try the same controls in the Vite playground. Both builds use the same theme compiler and DOM engine.
+Chameleon Theme shares the same palette, typography, and paint engine between a Vercel playground and a Manifest V3 extension for Brave and Chrome.
 
-## What you can customize
+## Vercel Live Studio
 
-- Open Theme Studio to apply one of six presets or save your own. Use the site and global switches to control where themes apply.
-- Adjust palette, font, spacing, geometry, filters, wallpaper, and surface opacity. The palette generator checks contrast across all three generated surfaces.
-- Use **Site Rules** to hide a page element. Press **Esc** to exit the picker. Use **Unhide** to restore an element.
-- Use **Share / Import** to exchange themes as JSON. The importer accepts compatible older presets and fills in defaults for newer fields.
-- Use the playground to compare original and themed versions of four demo websites. On a host that serves the proxy, you can also preview public websites.
+Open [Chameleon Theme Live Studio](https://chameleon-theme.vercel.app/) and choose Docs & Technical Blog, Dense SaaS Dashboard, Social & News Feed, or E-Commerce Storefront. Enter a public HTTP or HTTPS URL and select **Fetch & Customize** to preview another website. The proxy renders a sanitized HTML preview with assets resolved from the final URL. Public fetching can be unavailable for sites that require sign-in or decline automated requests.
 
-The default shortcut is **Alt+T** for the active site's theme. Chromium shows the assigned shortcut in the popup and lets you change it on the extensions shortcuts page.
+- Drag the **Original / Themed** comparison handle, or focus the range control and use the arrow keys.
+- Open **Backdrop** to choose a URL or upload a local wallpaper, then adjust sizing, veil, blur, and card opacity. Uploads are resized to at most 1,600 pixels on the longest edge and saved as WebP or JPEG. **Reset backdrop** restores the default appearance.
+- Open **Custom CSS** to preview selector overrides and use **Share / Import** for portable theme JSON. Older presets receive safe defaults for newer theme fields.
 
-## Build and install the unpacked extension
+## Brave & Chrome Manifest V3 Extension
 
 Use Node.js 22.12 or later and npm.
 
@@ -37,7 +35,14 @@ npm run build:ext
 
 After rebuilding, click **Reload** on the extension's card and refresh the website tab. To install from the playground, download the extension ZIP and extract it. Select the extracted directory that contains `manifest.json`.
 
-## Run the playground
+### Sync and capture
+
+- **Extension Connected · Live Sync** indicates that Studio is using extension storage. Saves and site-rule changes update the extension, and popup changes appear in Studio. The published Studio and the standard local Vite origins are recognized automatically. Use **Studio settings** in the popup to approve a different origin. Standalone Studio keeps its own local preferences.
+- Select **Open in Full Studio** on an active website to capture its DOM and available same-origin styles. Capture works on a signed-in tab that the public proxy cannot fetch. Scripts and form values are removed, and the single-use browser handoff expires after two minutes. Authenticated assets, closed shadow roots, and scripted interactions may be absent from the preview.
+- Under **Site Rules**, use the Shadow DOM picker to hide page elements. Press **Esc** to exit the picker or select **Unhide** to restore a hidden element.
+- Press **Alt+T** to toggle theming for the active site. Brave and Chrome let you change the assignment on their extensions shortcuts page.
+
+## Run the Studio locally
 
 ```sh
 npm run dev
@@ -58,7 +63,8 @@ npm run preview
 | `src/platform/domThemeEngine.ts` | Reads computed colors and applies batched stylesheet rules in the extension and preview. |
 | `src/content/earlyBoot.ts` and `src/content/themeInjector.ts` | Start the root stylesheet at document start, then hand it off to the full engine at document end. |
 | `src/background/serviceWorker.ts` | Handles extension messages, badge updates, shortcuts, and persisted Studio writes. |
-| `src/popup` and `src/sandbox` | Share Theme Studio components. The sandbox renders before and after frames and uses local storage for its preferences. |
+| `src/popup` and `src/sandbox` | Share Theme Studio components. The sandbox renders before and after frames and connects to extension storage when approved. |
+| `src/content/studioBridge.ts` and `src/content/domSnapshot.ts` | Relay typed Studio messages and capture a sanitized DOM snapshot for an isolated browser handoff. |
 | `api/proxy.ts` | Vercel Function that returns a sanitized public-site snapshot to the sandbox. |
 | `dist-ext` and `dist` | Load-unpacked extension and Vite web output. The web output includes the extension ZIP. |
 
@@ -75,4 +81,4 @@ npm run build
 npm run build:ext
 ```
 
-The unit suite covers color parsing, luminance, contrast, CSS generation, protected font families, and theme imports. The extension build also validates the manifest, popup assets, icons, and offline fonts in `dist-ext`.
+The unit suite covers contrast and paint generation, legacy themes, wallpaper compositing, proxy validation and rewriting, Studio message shapes, and snapshot cleanup. The extension build also validates the manifest, popup assets, icons, and offline fonts in `dist-ext`.
