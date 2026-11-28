@@ -99,7 +99,7 @@ export default defineConfig(({ mode }) => {
 
   const popup = mode === 'extension-popup'
   return {
-    base: './',
+    base: popup ? './' : '/',
     plugins: [react(), tailwindcss(), ...(popup ? [manifestPlugin()] : [websitePreview()])],
     build: {
       outDir: popup ? 'dist-ext' : 'dist',

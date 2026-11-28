@@ -8,5 +8,8 @@
   },
   "headers": [
     { "source": "/fonts/(.*)", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }] }
+  ],
+  "rewrites": [
+    { "source": "/((?!api(?:/|$)|fonts(?:/|$)|assets(?:/|$)|icons(?:/|$)|.*\\.).*)", "destination": "/index.html" }
   ]
 }
