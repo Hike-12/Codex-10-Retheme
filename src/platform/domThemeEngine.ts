@@ -2,6 +2,7 @@ import { classifyColor, parseColor } from '../core/luminance'
 import { buildPaintRule, buildThemeCss, paintAttribute } from '../core/themeEngine'
 import type { PaintRule } from '../core/themeEngine'
 import type { ThemeTokens } from '../core/types'
+import { sanitizeCustomCss } from './customCss'
 import { removeThemeStyles, rulesId, variablesId, withoutThemeStyles, writeThemeStyle } from './stylesheets'
 
 const batchLimit = 2500
@@ -69,6 +70,9 @@ export class ThemeEngine {
   private idle: number | undefined
   private nextRuleId = 1
   private readonly rules = new Map<string, { id: number; css: string }>()
+  private customSource = ''
+  private customRules = ''
+  private paintRules = ''
 
   constructor(
     private readonly document: Document,
@@ -90,12 +94,14 @@ export class ThemeEngine {
     const css = buildThemeCss(theme, this.resolveUrl)
     if (scanKey === this.scanKey) {
       writeThemeStyle(this.document, variablesId, css)
+      this.updateCustomCss(theme.customCss ?? '')
       return
     }
     this.clear()
     this.scanKey = scanKey
     writeThemeStyle(this.document, variablesId, css)
     writeThemeStyle(this.document, rulesId, '')
+    this.updateCustomCss(theme.customCss ?? '')
 
     const validSelectors = hiddenSelectors.filter((selector) => {
       try {
@@ -168,8 +174,8 @@ export class ThemeEngine {
           }
         }
         if (addedRule) {
-          const css = Array.from(this.rules.values(), (rule) => rule.css).join('\n')
-          writeThemeStyle(this.document, rulesId, css)
+          this.paintRules = Array.from(this.rules.values(), (rule) => rule.css).join('\n')
+          this.writeRules()
         }
         if (!finished) this.idle = this.view.requestIdleCallback(chunk, { timeout: 120 })
         else {
@@ -207,6 +213,17 @@ export class ThemeEngine {
     scan()
   }
 
+  private updateCustomCss(css: string): void {
+    if (css === this.customSource) return
+    this.customSource = css
+    this.customRules = sanitizeCustomCss(css, this.view)
+    this.writeRules()
+  }
+
+  private writeRules(): void {
+    writeThemeStyle(this.document, rulesId, `${this.paintRules}\n${this.customRules}`)
+  }
+
   clear(): void {
     this.observer?.disconnect()
     this.view.clearTimeout(this.debounce)
@@ -216,6 +233,9 @@ export class ThemeEngine {
     this.scanKey = undefined
     this.rules.clear()
     this.nextRuleId = 1
+    this.customSource = ''
+    this.customRules = ''
+    this.paintRules = ''
     removeThemeStyles(this.document)
     this.document.querySelectorAll(`[${paintAttribute}]`).forEach((element) => {
       element.removeAttribute(paintAttribute)

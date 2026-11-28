@@ -1,6 +1,9 @@
 import { parseColor } from './luminance'
 import { createDefaultState, defaultTheme } from './presets'
 import type { DomainRule, ExtensionState, PageStatus, ThemeTokens } from './types'
+import { readWallpaperUrl } from './wallpaper'
+
+export const maxCustomCss = 20_000
 
 export function record(input: unknown): Record<string, unknown> {
   return input !== null && typeof input === 'object' && !Array.isArray(input)
@@ -28,6 +31,9 @@ export function normalizeTheme(input: unknown, id: string, base = defaultTheme):
   const type = record(value.typography)
   const geometry = record(value.geometry)
   const filters = record(value.filters)
+  const wallpaper = record(value.wallpaper)
+  const customCss = typeof value.customCss === 'string' && value.customCss.length <= maxCustomCss
+    ? value.customCss : base.customCss
   function color(key: keyof ThemeTokens['colors']): string {
     const candidate = colors[key]
     return typeof candidate === 'string' && parseColor(candidate) ? candidate : base.colors[key]
@@ -65,6 +71,19 @@ export function normalizeTheme(input: unknown, id: string, base = defaultTheme):
       brightness: range(filters.brightness, base.filters.brightness, 80, 120),
       saturation: range(filters.saturation, base.filters.saturation, 0, 150),
     },
+    wallpaper: {
+      url: readWallpaperUrl(wallpaper.url) ?? base.wallpaper.url,
+      size: wallpaper.size === 'cover' || wallpaper.size === 'contain' || wallpaper.size === 'repeat'
+        ? wallpaper.size : base.wallpaper.size,
+      position: wallpaper.position === 'center' || wallpaper.position === 'top'
+        ? wallpaper.position : base.wallpaper.position,
+      blurPx: range(wallpaper.blurPx, base.wallpaper.blurPx, 0, 12),
+      veilColor: typeof wallpaper.veilColor === 'string' && parseColor(wallpaper.veilColor)
+        ? wallpaper.veilColor : base.wallpaper.veilColor,
+      veilOpacity: range(wallpaper.veilOpacity, base.wallpaper.veilOpacity, 0, 0.92),
+    },
+    surfaceOpacity: range(value.surfaceOpacity, base.surfaceOpacity, 0.2, 1),
+    ...(customCss !== undefined && { customCss }),
   }
 }
 
@@ -113,6 +132,9 @@ export function normalizeState(input: unknown): ExtensionState {
         ...(Object.hasOwn(raw, 'typography') && { typography: overrides.typography }),
         ...(Object.hasOwn(raw, 'geometry') && { geometry: overrides.geometry }),
         ...(Object.hasOwn(raw, 'filters') && { filters: overrides.filters }),
+        ...(Object.hasOwn(raw, 'wallpaper') && { wallpaper: overrides.wallpaper }),
+        ...(Object.hasOwn(raw, 'surfaceOpacity') && { surfaceOpacity: overrides.surfaceOpacity }),
+        ...(Object.hasOwn(raw, 'customCss') && overrides.customCss !== undefined && { customCss: overrides.customCss }),
       }
     }
     return [[hostname, rule]]

@@ -7,6 +7,15 @@ export type FontFamilyId =
   | 'instrument-serif'
   | 'jetbrains-mono'
 
+export interface WallpaperTokens {
+  url: string
+  size: 'cover' | 'contain' | 'repeat'
+  position: 'center' | 'top'
+  blurPx: number
+  veilColor: string
+  veilOpacity: number
+}
+
 export interface ThemeTokens {
   id: string
   name: string
@@ -37,6 +46,9 @@ export interface ThemeTokens {
     brightness: number
     saturation: number
   }
+  wallpaper: WallpaperTokens
+  surfaceOpacity: number
+  customCss?: string
 }
 
 export interface DomainRule {

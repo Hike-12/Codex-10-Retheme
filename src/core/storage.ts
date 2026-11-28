@@ -84,8 +84,8 @@ export function createThemeStorage(storage: StateStorage) {
           break
         case 'edit': {
           if (rule.themeId !== action.theme.id) return
-          const { colors, typography, geometry, filters } = action.theme
-          rule.overrides = { colors, typography, geometry, filters }
+          const { colors, typography, geometry, filters, wallpaper, surfaceOpacity, customCss = '' } = action.theme
+          rule.overrides = { colors, typography, geometry, filters, wallpaper, surfaceOpacity, customCss }
           break
         }
         case 'hide':

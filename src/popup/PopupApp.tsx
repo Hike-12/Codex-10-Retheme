@@ -1,5 +1,7 @@
 import { useId, useState } from 'react'
+import { Backdrop } from './components/Backdrop'
 import { Switch } from './components/Controls'
+import { CustomCssDrawer } from './components/CustomCssDrawer'
 import { Geometry } from './components/Geometry'
 import { Palette } from './components/Palette'
 import { PresetShareModal } from './components/PresetShareModal'
@@ -9,7 +11,7 @@ import { Typography } from './components/Typography'
 import type { Studio } from './useStudio'
 import './studio.css'
 
-const tabs = ['Palette', 'Typography', 'Geometry', 'Site Rules'] as const
+const tabs = ['Palette', 'Typography', 'Geometry', 'Backdrop', 'Site Rules'] as const
 type Tab = typeof tabs[number]
 
 export function PopupApp({ studio, hostname, pick, shortcut = 'Alt+T' }: {
@@ -63,8 +65,12 @@ export function PopupApp({ studio, hostname, pick, shortcut = 'Alt+T' }: {
             {tab === 'Palette' && <Palette key={theme.id} theme={theme} edit={edit} />}
             {tab === 'Typography' && <Typography theme={theme} edit={edit} />}
             {tab === 'Geometry' && <Geometry theme={theme} edit={edit} />}
+            {tab === 'Backdrop' && <Backdrop key={JSON.stringify([hostname, theme.id])} theme={theme} edit={edit} />}
           </fieldset>}
       </div>
+      <fieldset disabled={!hostname}>
+        <CustomCssDrawer theme={theme} edit={edit} />
+      </fieldset>
     </div>
     <footer className="ct-footer"><span><i data-active={studio.active && Boolean(hostname)} />{studio.active && hostname ? 'Live preview' : 'Theme inactive'}</span><span>{theme.name}</span></footer>
     {share && <PresetShareModal studio={studio} close={() => setShare(false)} />}

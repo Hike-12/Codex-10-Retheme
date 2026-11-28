@@ -67,7 +67,7 @@ export function SandboxApp() {
       </nav>
       <div className="play-browser">
         <div className="play-address"><span aria-hidden="true">● ● ●</span><span>{hostname}</span><span>{sites[site].description}</span></div>
-        <PreviewFrame site={site} key={site} theme={studio.active ? studio.theme : null} pickerRun={pickerRun}
+        <PreviewFrame site={site} key={site} theme={studio.active ? studio.previewTheme : null} pickerRun={pickerRun}
           hidden={studio.rule?.hiddenSelectors ?? noHidden} onDocument={onDocument} />
       </div>
       {install && <InstallGuide close={() => setInstall(false)} />}

@@ -11,12 +11,19 @@ export interface StudioAdapter {
   pick?(): void | Promise<void>
 }
 
+interface SiteDraft {
+  hostname: string
+  theme: ThemeTokens
+}
+
 export function useStudio(hostname: string, adapter: StudioAdapter) {
   const [state, setState] = useState(createDefaultState)
-  const [draft, setDraft] = useState<ThemeTokens>()
+  const [draft, setDraft] = useState<SiteDraft>()
+  const [previewDraft, setPreviewDraft] = useState<SiteDraft>()
   const [error, setError] = useState('')
   const pending = useRef<ThemeTokens | undefined>(undefined)
   const timer = useRef(0)
+  const previewTimer = useRef(0)
   const frame = useRef(0)
   const latest = useRef<ThemeTokens | undefined>(undefined)
   const rule = ruleForHost(state, hostname)
@@ -24,7 +31,9 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
     themeById(state, state.defaultThemeId) ?? defaultTheme
   const stored = rule?.overrides
     ? { ...normalizeTheme(rule.overrides, base.id, base), isBuiltIn: base.isBuiltIn } : base
-  const theme = draft?.id === base.id ? draft : stored
+  const theme = draft?.hostname === hostname && draft.theme.id === base.id ? draft.theme : stored
+  const previewTheme = previewDraft?.hostname === hostname && previewDraft.theme.id === base.id
+    ? previewDraft.theme : stored
 
   useEffect(() => {
     let acceptInitial = true
@@ -45,6 +54,7 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
     latest.current = undefined
     pending.current = undefined
     setDraft(undefined)
+    setPreviewDraft(undefined)
     function persistOnExit() {
       const entry = pending.current
       if (entry) {
@@ -56,7 +66,9 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
     return () => {
       removeEventListener('pagehide', persistOnExit)
       clearTimeout(timer.current)
+      clearTimeout(previewTimer.current)
       cancelAnimationFrame(frame.current)
+      frame.current = 0
       persistOnExit()
     }
   }, [hostname, adapter])
@@ -73,26 +85,31 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
         latest.current = undefined
         setState(saved)
         setDraft(undefined)
+        setPreviewDraft(undefined)
       }
     } catch {
       setError('Could not save your changes.')
     }
   }
 
-  function edit(change: (theme: ThemeTokens) => ThemeTokens) {
+  function edit(change: (theme: ThemeTokens) => ThemeTokens, previewDelay = 0) {
     if (!hostname) return
     const before = latest.current?.id === theme.id ? latest.current : theme
     const next = change(before)
     latest.current = next
     pending.current = next
-    setDraft(next)
-    if (adapter.preview && !frame.current) {
-      frame.current = requestAnimationFrame(() => {
-        frame.current = 0
-        const entry = latest.current
-        if (entry) void adapter.preview?.(entry).catch(() => {})
+    setDraft({ hostname, theme: next })
+    clearTimeout(previewTimer.current)
+    cancelAnimationFrame(frame.current)
+    function publish() {
+      if (latest.current !== next) return
+      setPreviewDraft({ hostname, theme: next })
+      if (adapter.preview) frame.current = requestAnimationFrame(() => {
+        if (latest.current === next) void adapter.preview?.(next).catch(() => {})
       })
     }
+    if (previewDelay) previewTimer.current = window.setTimeout(publish, previewDelay)
+    else publish()
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => void flush(), 200)
   }
@@ -110,7 +127,7 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
     }
   }
 
-  return { state, rule, theme, edit, act, error, active: state.globalEnabled && rule?.enabled !== false }
+  return { state, rule, theme, previewTheme, edit, act, error, active: state.globalEnabled && rule?.enabled !== false }
 }
 
 export type Studio = ReturnType<typeof useStudio>

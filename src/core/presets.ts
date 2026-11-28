@@ -1,4 +1,8 @@
-import type { ExtensionState, ThemeTokens } from './types'
+import type { ExtensionState, ThemeTokens, WallpaperTokens } from './types'
+
+export const defaultWallpaper: Readonly<WallpaperTokens> = {
+  url: '', size: 'cover', position: 'center', blurPx: 0, veilColor: '#000000', veilOpacity: 0.36,
+}
 
 function preset(
   id: string,
@@ -12,6 +16,8 @@ function preset(
     typography: { fontFamilyId, fontScale: 1, lineHeight: 1.5, letterSpacing: 0 },
     geometry: { borderRadius, stripShadows: false, customScrollbar: true },
     filters: { contrast: 100, brightness: 100, saturation: 100 },
+    wallpaper: { ...defaultWallpaper },
+    surfaceOpacity: 1,
   }
 }
 

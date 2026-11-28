@@ -39,15 +39,27 @@ function adjustColor(value: string, filters: ThemeTokens['filters']): string {
   return `rgb(${channels.join(' ')} / ${color.a})`
 }
 
+function paletteValue(key: keyof ThemeTokens['colors'], theme: ThemeTokens): string {
+  const color = adjustColor(theme.colors[key], theme.filters)
+  if (key !== 'surface' && key !== 'surfaceElevated') return color
+  const channels = parseColor(color)
+  if (!channels) return color
+  const { r, g, b, a } = channels
+  const opacity = a === 1 ? 'var(--ct-surface-opacity)' : `calc(var(--ct-surface-opacity) * ${a})`
+  return `rgba(${r},${g},${b},${opacity})`
+}
+
 export function buildThemeCss(theme: ThemeTokens, resolveUrl: (path: string) => string, early = false): string {
   const { colors, filters, geometry, typography } = theme
   const palette = colorKeys
     .filter((key) => !early || key === 'bg' || key === 'text')
-    .map((key) => `--ct-${colorProperties[key]}:${adjustColor(colors[key], filters)};`)
+    .map((key) => `--ct-${colorProperties[key]}:${paletteValue(key, theme)};`)
     .join('')
   const bg = parseColor(adjustColor(colors.bg, filters))
   const scheme = bg && relativeLuminance(bg) < 0.25 ? 'dark' : 'light'
   const type = early ? '' : [
+    `--ct-surface-opacity:${theme.surfaceOpacity};`,
+    `--ct-page-paint:${theme.wallpaper.url ? 'transparent' : 'var(--ct-bg)'};`,
     `--ct-font:${fontStack(typography.fontFamilyId)};`,
     `--ct-heading-font:${fontStack(typography.fontFamilyId === 'editorial' ? 'instrument-serif' : typography.fontFamilyId)};`,
     `--ct-radius:${geometry.borderRadius ?? 0}px;`,
@@ -58,7 +70,23 @@ export function buildThemeCss(theme: ThemeTokens, resolveUrl: (path: string) => 
   const root = `:root{${palette}${type}background-color:var(--ct-bg)!important;color:var(--ct-text)!important;color-scheme:${scheme};}`
   const scrollbars = !early && geometry.customScrollbar
     ? ':root{scrollbar-color:var(--ct-border) var(--ct-bg);}' : ''
-  return [buildFontFaceCss(resolveUrl), root, scrollbars].join('\n')
+  return [buildFontFaceCss(resolveUrl), root, scrollbars, !early ? buildWallpaperCss(theme.wallpaper) : ''].join('\n')
+}
+
+function buildWallpaperCss(wallpaper: ThemeTokens['wallpaper']): string {
+  const { url, size, position, blurPx, veilColor, veilOpacity } = wallpaper
+  const tint = parseColor(veilColor)
+  if (!url || !tint) return ''
+  const { r, g, b, a } = tint
+  const image = '"' + url.replace(/["\\]/g, '\\$&') + '"'
+  return [
+    ':root{isolation:isolate;}',
+    ':is(#chameleon-theme-vars,html)>body:is(#chameleon-theme-rules,body){background-color:transparent!important;}',
+    ':root::before{content:""!important;position:fixed!important;z-index:-1!important;pointer-events:none!important;',
+    `inset:${-blurPx * 2}px!important;filter:blur(${blurPx}px)!important;`,
+    `background:var(--ct-bg) url(${image}) ${position} / ${size === 'repeat' ? 'auto' : size} ${size === 'repeat' ? 'repeat' : 'no-repeat'}!important;`,
+    `box-shadow:inset 0 0 0 100vmax rgba(${r},${g},${b},${a * veilOpacity})!important;}`,
+  ].join('')
 }
 
 export function buildPaintRule(id: number, paint: PaintRule): string {
@@ -66,7 +94,7 @@ export function buildPaintRule(id: number, paint: PaintRule): string {
   function add(property: string, value: string) {
     declarations.push(`${property}:${value}!important;`)
   }
-  if (paint.background) add('background-color', `var(--ct-${paint.background})`)
+  if (paint.background) add('background-color', paint.background === 'bg' ? 'var(--ct-page-paint)' : `var(--ct-${paint.background})`)
   if (paint.text) add('color', `var(--ct-${paint.text})`)
   for (const side of paint.borders?.split(' ') ?? []) add(`border-${side}-color`, 'var(--ct-border)')
   if (paint.font) add('font-family', paint.font === 'heading' ? 'var(--ct-heading-font)' : 'var(--ct-font)')

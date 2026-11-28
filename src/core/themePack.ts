@@ -1,6 +1,7 @@
 import { parseColor } from './luminance'
-import { normalizeTheme, record } from './state'
+import { maxCustomCss, normalizeTheme, record } from './state'
 import type { ThemeTokens } from './types'
+import { readWallpaperUrl } from './wallpaper'
 
 export function readTheme(value: unknown): ThemeTokens | null {
   const theme = record(value)
@@ -17,6 +18,17 @@ export function readTheme(value: unknown): ThemeTokens | null {
   const geometry = record(theme.geometry)
   const filters = record(theme.filters)
   const normalized = normalizeTheme(theme, id)
+  if (theme.wallpaper !== undefined) {
+    const wallpaper = record(theme.wallpaper)
+    if (readWallpaperUrl(wallpaper.url) === undefined ||
+        wallpaper.size !== normalized.wallpaper.size ||
+        wallpaper.position !== normalized.wallpaper.position ||
+        wallpaper.blurPx !== normalized.wallpaper.blurPx ||
+        wallpaper.veilColor !== normalized.wallpaper.veilColor ||
+        wallpaper.veilOpacity !== normalized.wallpaper.veilOpacity) return null
+  }
+  if (theme.surfaceOpacity !== undefined && theme.surfaceOpacity !== normalized.surfaceOpacity) return null
+  if (theme.customCss !== undefined && (typeof theme.customCss !== 'string' || theme.customCss.length > maxCustomCss)) return null
   if (type.fontFamilyId !== normalized.typography.fontFamilyId ||
       type.fontScale !== normalized.typography.fontScale ||
       type.lineHeight !== normalized.typography.lineHeight ||
@@ -35,7 +47,7 @@ export function encodeThemePack(themes: readonly ThemeTokens[]): string {
 }
 
 export function decodeThemePack(text: string): ThemeTokens[] {
-  if (text.length > 200_000) throw new Error('Theme JSON exceeds the 200 KB limit.')
+  if (text.length > 2_000_000) throw new Error('Theme JSON exceeds the 2 MB limit.')
   const raw: unknown = JSON.parse(text)
   const envelope = record(raw)
   const themes: unknown = envelope.version === 1 ? envelope.themes : [raw]
