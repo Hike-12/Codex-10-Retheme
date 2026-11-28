@@ -42,17 +42,22 @@ async function requestPage(target: URL, signal: AbortSignal): Promise<IncomingMe
 }
 
 async function readHtml(response: IncomingMessage, signal: AbortSignal): Promise<string> {
-  const type = response.headers['content-type'] ?? ''
-  const encoding = response.headers['content-encoding']?.toLowerCase() ?? 'identity'
-  const decoders = { gzip: createGunzip, br: createBrotliDecompress, deflate: createInflate }
-  const decoder = encoding === 'gzip' || encoding === 'br' || encoding === 'deflate' ? decoders[encoding]() : null
-  if (!/^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type) || (!decoder && encoding !== 'identity')) {
+  const type = response.headers['content-type']?.trim() ?? ''
+  const encoding = response.headers['content-encoding']?.trim().toLowerCase() ?? 'identity'
+  const disposition = response.headers['content-disposition']?.split(';', 1)[0]?.trim().toLowerCase()
+  if (!/^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type) || disposition === 'attachment') {
     response.destroy()
     throw new ProxyError(415, 'This website did not return an HTML page the Studio can preview.')
   }
   if (Number(response.headers['content-length']) > maxProxyBytes) {
     response.destroy()
     throw new ProxyError(413, 'This page exceeds the 3 MB preview limit.')
+  }
+  const decoders = { gzip: createGunzip, br: createBrotliDecompress, deflate: createInflate }
+  const decoder = encoding === 'gzip' || encoding === 'br' || encoding === 'deflate' ? decoders[encoding]() : null
+  if (!decoder && encoding !== 'identity') {
+    response.destroy()
+    throw new ProxyError(415, 'This website uses an unsupported response encoding.')
   }
 
   const chunks: Buffer[] = []
@@ -69,9 +74,12 @@ async function readHtml(response: IncomingMessage, signal: AbortSignal): Promise
   }
 }
 
-async function followRedirects(target: URL, signal: AbortSignal) {
+async function followRedirects(target: URL, signal: AbortSignal, open: typeof requestPage) {
+  const visited = new Set<string>()
   for (let redirects = 0; redirects <= 5; redirects++) {
-    const response = await requestPage(target, signal)
+    if (visited.has(target.href)) throw new ProxyError(502, 'The website redirected in a loop.')
+    visited.add(target.href)
+    const response = await open(target, signal)
     const status = response.statusCode ?? 502
     if (redirectStatus.has(status) && response.headers.location) {
       response.destroy()
@@ -87,13 +95,13 @@ async function followRedirects(target: URL, signal: AbortSignal) {
   throw new ProxyError(502, 'The website redirected too many times.')
 }
 
-export async function fetchProxyPage(target: URL, requestSignal: AbortSignal) {
+export async function fetchProxyPage(target: URL, requestSignal: AbortSignal, open = requestPage) {
   const timeout = AbortSignal.timeout(10_000)
   const signal = AbortSignal.any([timeout, requestSignal])
   signal.throwIfAborted()
   const aborted = onAbort(signal)
   try {
-    return await Promise.race([followRedirects(target, signal), aborted.promise])
+    return await Promise.race([followRedirects(target, signal, open), aborted.promise])
   } finally {
     aborted.dispose()
   }

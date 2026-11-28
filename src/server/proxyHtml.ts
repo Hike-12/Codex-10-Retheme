@@ -2,6 +2,7 @@ import { generate, parse as parseCss, walk } from 'css-tree'
 import { defaultTreeAdapter as tree, html as htmlNames, parse, serialize } from 'parse5'
 import type { DefaultTreeAdapterTypes as Html } from 'parse5'
 import { parseSrcset, stringifySrcset } from 'srcset'
+import { assertPublicHostname } from './proxyTarget.js'
 
 const htmlNamespace = htmlNames.NS.HTML
 const removed = new Set(['base', 'embed', 'fencedframe', 'frame', 'frameset', 'iframe', 'math',
@@ -24,13 +25,17 @@ export function previewPolicy(nonce: string): string {
 }
 
 function assetUrl(value: string, base: URL, allowData = true): string | undefined {
-  if (!value.trim()) return
+  value = value.trim()
+  if (!value) return
   if (value.startsWith('#')) return value
   try {
     const url = new URL(value, base)
     if (url.username || url.password) return
-    if (url.protocol === 'http:' || url.protocol === 'https:' ||
-        (allowData && /^data:(?:image|font|audio|video)\//i.test(value))) return url.href
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      assertPublicHostname(url.hostname)
+      return url.href
+    }
+    if (allowData && /^data:(?:image|font|audio|video)\//i.test(value)) return url.href
   } catch {
     return
   }
@@ -76,7 +81,7 @@ function cleanElement(element: Html.Element, base: URL): void {
   const tag = element.tagName
   if (removed.has(tag) ||
       (tag === 'meta' && attr(element, 'name')?.toLowerCase() !== 'viewport') ||
-      (tag === 'link' && attr(element, 'rel')?.toLowerCase() !== 'stylesheet')) {
+      (tag === 'link' && !attr(element, 'rel')?.toLowerCase().split(/\s+/).includes('stylesheet'))) {
     tree.detachNode(element)
     return
   }
@@ -117,7 +122,7 @@ export function rewriteProxyHtml(html: string, target: URL, nonce: string): stri
   const document = parse(html)
   let base = target
   for (const element of elements(document)) {
-    if (element.tagName !== 'base') continue
+    if (element.tagName !== 'base' || element.namespaceURI !== htmlNamespace) continue
     const href = attr(element, 'href')
     if (href === undefined) continue
     const resolved = assetUrl(href, target, false)

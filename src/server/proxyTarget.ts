@@ -14,6 +14,15 @@ function isPublicAddress(address: string): boolean {
   return ip.range() === 'unicast' && (!(ip instanceof ipaddr.IPv6) || ip.match(globalV6))
 }
 
+export function assertPublicHostname(value: string): void {
+  const hostname = value.replace(/^\[|\]$/g, '').replace(/\.$/, '')
+  const family = isIP(hostname)
+  if (family ? !isPublicAddress(hostname) :
+    !hostname.includes('.') || /(?:^|\.)(?:localhost|local|internal|home\.arpa)$/.test(hostname)) {
+    throw new ProxyError(403, 'Only public websites can be previewed.')
+  }
+}
+
 export function parseTarget(input: string, base?: URL): URL {
   if (!input || input.length > 4096) throw new ProxyError(400, 'Enter a valid website URL.')
   let target: URL
@@ -25,17 +34,19 @@ export function parseTarget(input: string, base?: URL): URL {
   if ((target.protocol !== 'http:' && target.protocol !== 'https:') || target.username || target.password) {
     throw new ProxyError(400, 'Use a public HTTP or HTTPS URL without credentials.')
   }
+  assertPublicHostname(target.hostname)
   target.hash = ''
   return target
 }
 
-export async function resolveTarget(target: URL): Promise<LookupAddress> {
+export async function resolveTarget(
+  target: URL,
+  resolve: (hostname: string) => Promise<LookupAddress[]> = (hostname) => lookup(hostname, { all: true }),
+): Promise<LookupAddress> {
+  assertPublicHostname(target.hostname)
   const hostname = target.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '')
   const family = isIP(hostname)
-  if (!family && (!hostname.includes('.') || /(?:^|\.)(?:localhost|local|internal|home\.arpa)$/.test(hostname))) {
-    throw new ProxyError(403, 'Only public websites can be previewed.')
-  }
-  const addresses = family ? [{ address: hostname, family }] : await lookup(hostname, { all: true })
+  const addresses = family ? [{ address: hostname, family }] : await resolve(hostname)
   if (addresses.some(({ address }) => !isPublicAddress(address))) {
     throw new ProxyError(403, 'Only public websites can be previewed.')
   }
