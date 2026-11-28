@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
+import { record } from '../core/state'
 import type { ThemeTokens } from '../core/types'
 import { ThemeEngine } from '../platform/domThemeEngine'
 import { connectFixtures } from './fixtureInteractions'
+import type { ConnectPreview, PreviewCommand, PreviewEvent, PreviewSide } from './previewProtocol'
 import { fixtureHtml } from './sites'
 import type { SiteId } from './sites'
 
-export function PreviewFrame({ site, theme, hidden, pickerRun, onDocument }: {
-  site: SiteId
+type RemoteEvent = Extract<PreviewEvent, { type: 'hide' | 'toggle' }>
+type Source = { site: SiteId; remote?: never } | {
+  site?: never
+  remote: { html: string; onEvent: (event: RemoteEvent) => void }
+}
+
+export function PreviewFrame({ site, remote, theme, hidden, pickerRun, onDocument }: Source & {
   theme: ThemeTokens | null
   hidden: readonly string[]
   pickerRun: number
@@ -18,11 +25,64 @@ export function PreviewFrame({ site, theme, hidden, pickerRun, onDocument }: {
   const engine = useRef<ThemeEngine | undefined>(undefined)
   const connection = useRef<(() => void) | undefined>(undefined)
   const loaded = useRef({ before: false, after: false })
+  const ports = useRef<Partial<Record<PreviewSide, MessagePort>>>({})
+  const acknowledged = useRef({ before: false, after: false })
   const [split, setSplit] = useState(32)
   const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState(false)
   const lastPicker = useRef(pickerRun)
   const stage = useRef<HTMLDivElement>(null)
-  const html = fixtureHtml(site)
+  const remoteEvent = useRef(remote?.onEvent)
+  const isolated = Boolean(remote)
+  const html = remote ? remote.html : fixtureHtml(site)
+
+  useEffect(() => { remoteEvent.current = remote?.onEvent }, [remote?.onEvent])
+
+  function send(side: PreviewSide, command: PreviewCommand) {
+    ports.current[side]?.postMessage(command)
+  }
+
+  function connect(side: PreviewSide, frame: HTMLIFrameElement | null) {
+    if (ports.current[side] || !frame?.contentWindow) return
+    const channel = new MessageChannel()
+    ports.current[side] = channel.port1
+    channel.port1.onmessage = (event: MessageEvent<unknown>) => {
+      const { type, x, y, selector } = record(event.data)
+      if (type === 'ready') {
+        acknowledged.current[side] = true
+        if (acknowledged.current.before && acknowledged.current.after) setReady(true)
+      }
+      if (side !== 'after') return
+      if (type === 'scroll' && typeof x === 'number' && typeof y === 'number') send('before', { type, x, y })
+      if (type === 'toggle') remoteEvent.current?.({ type })
+      if (type === 'hide' && typeof selector === 'string' && selector.length <= 1024) {
+        remoteEvent.current?.({ type, selector })
+      }
+    }
+    const message: ConnectPreview = { type: 'chameleon:connect', side }
+    frame.contentWindow.postMessage(message, '*', [channel.port2])
+  }
+
+  useEffect(() => {
+    if (!isolated) return
+    function available(event: MessageEvent<unknown>) {
+      if (event.origin !== 'null' || record(event.data).type !== 'chameleon:available') return
+      if (event.source === before.current?.contentWindow) connect('before', before.current)
+      if (event.source === after.current?.contentWindow) connect('after', after.current)
+    }
+    window.addEventListener('message', available)
+    return () => {
+      window.removeEventListener('message', available)
+      for (const port of Object.values(ports.current)) port.close()
+      ports.current = {}
+    }
+  }, [isolated])
+
+  useEffect(() => {
+    if (!isolated || ready) return
+    const timer = window.setTimeout(() => setFailed(true), 12_000)
+    return () => window.clearTimeout(timer)
+  }, [isolated, ready])
 
   useEffect(() => () => {
     connection.current?.()
@@ -32,16 +92,22 @@ export function PreviewFrame({ site, theme, hidden, pickerRun, onDocument }: {
 
   useEffect(() => {
     engine.current?.apply(theme, hidden)
-  }, [theme, hidden])
+    if (isolated && ready) send('after', { type: 'theme', theme, hidden })
+  }, [hidden, isolated, ready, theme])
 
   useEffect(() => {
-    if (lastPicker.current !== pickerRun) {
+    if (lastPicker.current !== pickerRun && (!isolated || ready)) {
       lastPicker.current = pickerRun
       setSplit(0)
+      if (isolated) send('after', { type: 'pick' })
     }
-  }, [pickerRun])
+  }, [isolated, pickerRun, ready])
 
-  function load(which: 'before' | 'after') {
+  function load(which: PreviewSide) {
+    if (isolated) {
+      connect(which, which === 'before' ? before.current : after.current)
+      return
+    }
     loaded.current[which] = true
     const themed = after.current?.contentDocument
     const original = before.current?.contentDocument
@@ -60,6 +126,8 @@ export function PreviewFrame({ site, theme, hidden, pickerRun, onDocument }: {
     if (bounds) setSplit(Math.round(Math.min(100, Math.max(0, 100 * (event.clientX - bounds.left) / bounds.width))))
   }
 
+  const sandbox = isolated ? 'allow-scripts allow-popups allow-popups-to-escape-sandbox' : undefined
+
   return <div className="play-preview">
     <div className="play-compare">
       <span>Original</span>
@@ -67,16 +135,19 @@ export function PreviewFrame({ site, theme, hidden, pickerRun, onDocument }: {
         onChange={(event) => setSplit(event.currentTarget.valueAsNumber)} />
       <span>Themed</span>
     </div>
-    <div ref={stage} className="play-stage" data-preview-stage aria-busy={!ready}>
-      <iframe ref={after} title="Themed website" tabIndex={ready ? 0 : -1} srcDoc={html} onLoad={() => load('after')} />
+    <div ref={stage} className="play-stage" data-preview-stage aria-busy={!ready && !failed}>
+      <iframe ref={after} title="Themed website" tabIndex={ready ? 0 : -1} sandbox={sandbox}
+        srcDoc={html} onLoad={() => load('after')} />
       <iframe ref={before} title="Original website" tabIndex={-1} aria-hidden="true" srcDoc={html}
-        onLoad={() => load('before')} className="play-original" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }} />
+        sandbox={sandbox} onLoad={() => load('before')} className="play-original" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }} />
       <div aria-hidden="true" className="play-wipe" style={{ left: `${split}%` }}
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); move(event) }}
         onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event) }}>
         <span>‹ ›</span>
       </div>
-      {!ready && <div className="play-loading" role="status">Loading website</div>}
+      {!ready && <div className="play-loading" role="status">
+        {failed ? 'Could not start the preview. Try another URL or a demo site.' : 'Loading website'}
+      </div>}
     </div>
   </div>
 }

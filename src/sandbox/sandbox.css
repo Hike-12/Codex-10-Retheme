@@ -7,6 +7,11 @@ body { margin: 0; background: #111213; color-scheme: dark; }
 .play-brand h2 { font-size: 16px; line-height: 1.15; font-weight: 700; }
 .play-brand span, .play-address, .play-compare { font: 10px/1.4 var(--studio-mono); color: #afb6af; }
 .play-sites { flex-wrap: wrap; }
+.play-sources { display: grid; gap: 8px; }
+.play-url { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.play-url .ct-field, .play-url .ct-button { min-height: 36px; border-radius: 6px; padding-inline: 12px; }
+.play-url :focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
+.play-sources .ct-error { margin: 0; }
 .play-sites button[aria-pressed="true"] { border-color: #9cbd7f; color: #d8f3bd; background: #282f25; }
 .play-browser { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; border: 1px solid #454a45; border-radius: 8px; }
 .play-address { padding: 7px 10px; background: #202323; border-bottom: 1px solid #454a45; }
