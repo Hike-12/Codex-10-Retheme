@@ -145,7 +145,8 @@ export function useStudio(hostname: string, adapter: StudioAdapter) {
     }
   }
 
-  return { state, rule, theme, previewTheme, edit, act, error, active: state.globalEnabled && rule?.enabled !== false }
+  const siteEnabled = Boolean(hostname) && rule?.enabled === true
+  return { state, rule, theme, previewTheme, edit, act, error, siteEnabled, active: state.globalEnabled && siteEnabled }
 }
 
 export type Studio = ReturnType<typeof useStudio>

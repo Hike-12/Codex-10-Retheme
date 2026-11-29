@@ -33,8 +33,7 @@ export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, 
   const [opening, setOpening] = useState(false)
   const [captureError, setCaptureError] = useState('')
   const id = useId()
-  const { state, rule, theme, edit, act, error } = studio
-  const siteEnabled = rule?.enabled ?? true
+  const { state, theme, edit, act, error, siteEnabled } = studio
   const Heading = embedded ? 'h2' : 'h1'
 
   return <section data-chameleon-ui className="ct-studio" aria-label="Theme Studio">
@@ -49,7 +48,7 @@ export function PopupApp({ studio, hostname, pick, openStudio, configureStudio, 
         <strong title={hostname || targetMessage}>{hostname || targetMessage || 'No active website'}</strong><kbd>{shortcut}</kbd>
       </div>
       <div className="ct-switches">
-        <Switch label={siteEnabled ? 'Active on this site' : 'Site untouched'} checked={siteEnabled && Boolean(hostname)}
+        <Switch label={siteEnabled ? 'Active on this site' : 'Enable on this site'} checked={siteEnabled}
           disabled={!hostname} onChange={(enabled) => void act({ type: 'site', hostname, enabled })} />
         <Switch label="Global master" checked={state.globalEnabled}
           onChange={(enabled) => void act({ type: 'global', enabled })} />

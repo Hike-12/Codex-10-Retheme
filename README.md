@@ -40,7 +40,7 @@ After rebuilding, click **Reload** on the extension's card and refresh the websi
 - **Extension Connected · Live Sync** indicates that Studio is using extension storage. Saves and site-rule changes update the extension, and popup changes appear in Studio. The published Studio and the standard local Vite origins are recognized automatically. Use **Studio settings** in the popup to approve a different origin. Standalone Studio keeps its own local preferences.
 - Select **Open in Full Studio** on an active website to capture its DOM and available same-origin styles. Capture works on a signed-in tab that the public proxy cannot fetch. Scripts and form values are removed, and the single-use browser handoff expires after two minutes. Authenticated assets, closed shadow roots, and scripted interactions may be absent from the preview.
 - Under **Site Rules**, use the Shadow DOM picker to hide page elements. Press **Esc** to exit the picker or select **Unhide** to restore a hidden element.
-- Press **Alt+T** to toggle theming for the active site. Brave and Chrome let you change the assignment on their extensions shortcuts page.
+- Websites start untouched. Open the extension popup and select **Enable on this site**, pick a preset, or press **Alt+T** to toggle theming for the active site. Your choice is saved per hostname. Brave and Chrome let you change the assignment on their extensions shortcuts page.
 
 ## Run the Studio locally
 
@@ -70,7 +70,7 @@ npm run preview
 
 Vercel uses the build command and output directory in `vercel.json`. The four demo previews and ZIP work on static hosting. The public website loader also needs `/api/proxy`, which Vercel builds separately as a function. Vite's dev and preview servers expose that route locally.
 
-Browser system pages and Chrome Web Store pages are restricted. The early stylesheet is seeded before the page body when the browser provides the root at document start. Saved colors apply when extension storage responds, so first-paint timing can vary. Sites may also use inline `!important` styles or closed shadow roots that the automatic paint pass cannot reach. The public website loader previews a sanitized snapshot of HTML and assets. Its isolated frame runs the theme bridge.
+Browser system pages and Chrome Web Store pages are restricted. On enabled sites, the extension can apply saved colors before the page body renders. Saved colors apply when extension storage responds, so first-paint timing can vary. Sites may also use inline `!important` styles or closed shadow roots that the automatic paint pass cannot reach. The public website loader previews a sanitized snapshot of HTML and assets. Its isolated frame runs the theme bridge.
 
 ## Check a change
 

@@ -117,7 +117,7 @@ export function normalizeState(input: unknown): ExtensionState {
     const themeId = string(value.themeId, state.defaultThemeId)
     const theme = themeById(state, themeId) ?? themeById(state, state.defaultThemeId) ?? defaultTheme
     const rule: DomainRule = {
-      hostname, themeId, enabled: flag(value.enabled, true),
+      hostname, themeId, enabled: flag(value.enabled, false),
       hiddenSelectors: Array.isArray(value.hiddenSelectors)
         ? value.hiddenSelectors.filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
         : [],
@@ -144,8 +144,8 @@ export function normalizeState(input: unknown): ExtensionState {
 
 export function resolveSiteTheme(state: ExtensionState, hostname: string): ThemeTokens | null {
   const rule = ruleForHost(state, hostname)
-  if (!state.globalEnabled || rule?.enabled === false) return null
-  const theme = themeById(state, rule?.themeId ?? state.defaultThemeId) ??
+  if (!state.globalEnabled || !rule?.enabled) return null
+  const theme = themeById(state, rule.themeId) ??
     themeById(state, state.defaultThemeId) ?? defaultTheme
   return rule?.overrides
     ? { ...normalizeTheme(rule.overrides, theme.id, theme), isBuiltIn: theme.isBuiltIn }

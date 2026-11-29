@@ -69,7 +69,7 @@ export function createThemeStorage(storage: StateStorage) {
         return
       }
       const rule: DomainRule = {
-        hostname, themeId: state.defaultThemeId, enabled: true, hiddenSelectors: [],
+        hostname, themeId: state.defaultThemeId, enabled: false, hiddenSelectors: [],
         ...ruleForHost(state, hostname),
         updatedAt: Date.now(),
       }
@@ -131,7 +131,7 @@ export function createThemeStorage(storage: StateStorage) {
             themeId: state.defaultThemeId,
             hiddenSelectors: [],
             ...current,
-            enabled: !(current?.enabled ?? true),
+            enabled: !current?.enabled,
             updatedAt: Date.now(),
           },
         }

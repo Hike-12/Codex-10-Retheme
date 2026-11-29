@@ -53,7 +53,7 @@ test('legacy themes and overrides receive safe wallpaper, opacity, and CSS defau
   const theme = readTheme({ ...legacy, id: 'legacy', isBuiltIn: false })
   assert.ok(theme)
   const state = normalizeState({ themes: { legacy: { ...legacy, id: 'legacy' } }, domainRules: {
-    'example.com': { themeId: 'legacy', overrides: { colors: { bg: '#123456' } } },
+    'example.com': { themeId: 'legacy', enabled: true, overrides: { colors: { bg: '#123456' } } },
   } })
   const saved = resolveSiteTheme(state, 'example.com')
   assert.ok(saved)

@@ -3,8 +3,6 @@ export const rulesId = 'chameleon-theme-rules'
 
 type StyleId = typeof variablesId | typeof rulesId
 
-export const rootSeedCss = ':root{--ct-bg:Canvas;--ct-text:CanvasText;}'
-
 declare global {
   // Both content scripts are bundled independently in the same isolated world.
   var chameleonFullThemeStarted: boolean | undefined

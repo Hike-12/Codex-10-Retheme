@@ -125,7 +125,7 @@ export function SandboxApp() {
     function toggle(event: KeyboardEvent) {
       if (!event.altKey || event.shiftKey || event.ctrlKey || event.code !== 'KeyT') return
       event.preventDefault()
-      void adapter.act({ type: 'site', hostname, enabled: !(studio.rule?.enabled ?? true) }).catch(() => {})
+      void adapter.act({ type: 'site', hostname, enabled: !studio.siteEnabled }).catch(() => {})
     }
     window.addEventListener('keydown', toggle)
     preview?.addEventListener('keydown', toggle)
@@ -133,7 +133,7 @@ export function SandboxApp() {
       window.removeEventListener('keydown', toggle)
       preview?.removeEventListener('keydown', toggle)
     }
-  }, [adapter, hostname, preview, studio.rule?.enabled])
+  }, [adapter, hostname, preview, studio.siteEnabled])
 
   useEffect(() => () => { stopPicker.current?.() }, [preview])
   useEffect(() => { if (!studio.active) stopPicker.current?.() }, [studio.active])
@@ -210,7 +210,7 @@ export function SandboxApp() {
           <span>{live ? (live.source === 'snapshot' ? 'Tab snapshot' : 'Live website') : sites[site].description}</span></div>
         {live ? <PreviewFrame key={live.id} {...comparison} remote={{ html: live.html, snapshot: live.source === 'snapshot', onEvent: (event) => {
           if (event.type === 'hide') void studio.act({ type: 'hide', hostname, selector: event.selector })
-          if (event.type === 'toggle') void studio.act({ type: 'site', hostname, enabled: !(studio.rule?.enabled ?? true) })
+          if (event.type === 'toggle') void studio.act({ type: 'site', hostname, enabled: !studio.siteEnabled })
         } }} /> : <PreviewFrame key={site} site={site} {...comparison} />}
       </div>
       {install && <InstallGuide close={() => setInstall(false)} />}
